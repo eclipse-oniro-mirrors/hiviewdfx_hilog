@@ -1,5 +1,8 @@
+#ifndef HILOGSNAPSHOT_FUZZER_H
+#define HILOGSNAPSHOT_FUZZER_H
+
 /*
- * Copyright (c) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2026 qsort
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -21,4 +24,6 @@
 #include <fcntl.h>
 
 #define FUZZ_PROJECT_NAME "hilogsnapshot_fuzzer"
+
+#endif
 

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2026 qsort
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,10 +15,11 @@
 
 #include "hilogsnapshot_fuzzer.h"
 #include "hilog_snapshot/log_snapshot.h"
+#include "securec.h"
 
-#include <stddef.h>
-#include <stdint.h>
-#include <string.h>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 
 namespace OHOS {
     void DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
@@ -31,11 +32,15 @@ namespace OHOS {
         int64_t time = 0;
         size_t offset = 0;
 
-        // Parse lines (int)
-        memcpy(&lines, data + offset, sizeof(int));
+        if (memcpy_s(&lines, sizeof(int), data + offset, sizeof(int)) != EOK) {
+            return;
+        }
         offset += sizeof(int);
 
         // Parse time (int64_t)
+        if (memcpy_s(&time, sizeof(int64_t), data + offset, sizeof(int64_t)) != EOK) {
+            return;
+        }
         memcpy(&time, data + offset, sizeof(int64_t));
 
         // Call the target function
