@@ -126,7 +126,9 @@
       "test": [
         "//base/hiviewdfx/hilog/test:hilog_unittest",
         "//base/hiviewdfx/hilog/test:hilog_moduletest",
-        "//base/hiviewdfx/hilog/test:fuzztest"
+        "//base/hiviewdfx/hilog/test:fuzztest",
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogprint_fuzzer:fuzztest",
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogsnapshot_fuzzer:fuzztest"
       ],
       "conditions": {
         "//base/hiviewdfx/hilog/services/hilogtool:hilog": {
