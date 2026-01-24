@@ -1,0 +1,70 @@
+# Copyright (c) 2021 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+#####################hydra-fuzz###################
+import("../../../hilog.gni")
+import("//build/config/features.gni")
+import("//build/test.gni")
+
+##############################fuzztest##########################################
+ohos_fuzztest("LXJhilogFuzzTest") {
+  module_out_path = "hilog/hilog"
+
+  include_dirs = [
+    "../../../services/hilogd/include",
+    "../../../frameworks/libhilog/include",
+    "../../../frameworks/include",
+    "../../../frameworks/libhilog/param/include",
+    "../../../frameworks/libhilog/utils/include",
+    "../../../frameworks/libhilog/socket/include",
+    "../../../interfaces/native/innerkits/include",
+  ]
+  cflags = ["-g","-O0","-Wno-unused-variable","-fno-omit-frame-pointer"]
+  defines = [ "__RECV_MSG_WITH_UCRED_" ]
+  sources = [
+    "LXJhilog_fuzzer.cpp",
+    "../../../services/hilogd/cmd_executor.cpp",
+    "../../../services/hilogd/flow_control.cpp",
+    "../../../services/hilogd/kmsg_parser.cpp",
+    "../../../services/hilogd/log_buffer.cpp",
+    "../../../services/hilogd/log_collector.cpp",
+    "../../../services/hilogd/log_compress.cpp",
+    "../../../services/hilogd/log_domains.cpp",
+    "../../../services/hilogd/log_kmsg.cpp",
+    "../../../services/hilogd/log_persister.cpp",
+    "../../../services/hilogd/log_persister_rotator.cpp",
+    "../../../services/hilogd/log_stats.cpp",
+    "../../../services/hilogd/service_controller.cpp",
+    "../../../frameworks/libhilog/socket/socket.cpp",
+  ]
+  deps = [
+    "../../../interfaces/native/innerkits:libhilog",
+  ]
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "ffrt:libffrt",
+    "init:libbegetutil",
+    "zlib:shared_libz",
+    "c_utils:utils",
+  ]
+}
+###############################################################################
+group("fuzztest") {
+  testonly = true
+  deps = []
+  deps += [
+    # deps file
+    ":LXJhilogFuzzTest",
+  ]
+}
+###############################################################################
