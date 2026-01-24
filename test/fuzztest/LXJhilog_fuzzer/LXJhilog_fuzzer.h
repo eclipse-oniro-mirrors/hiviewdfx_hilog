@@ -13,6 +13,9 @@
  * limitations under the License.
  */
 
+#ifndef LXJ_HILOG_FUZZER_H
+#define LXJ_HILOG_FUZZER_H
+
 #include <cstdint>
 #include <unistd.h>
 #include <climits>
@@ -22,3 +25,4 @@
 
 #define FUZZ_PROJECT_NAME "LXJhilog_fuzzer"
 
+#endif // LXJ_HILOG_FUZZER_H
