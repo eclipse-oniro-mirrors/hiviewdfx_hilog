@@ -49,8 +49,6 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-
-
 namespace FuzzUtil {
 
 class FuzzDataProvider {
@@ -403,7 +401,7 @@ namespace OHOS {
         std::unique_ptr<HiviewDFX::Socket> serverSocket = std::make_unique<HiviewDFX::Socket>(SOCK_SEQPACKET);
         serverSocket->SetHandler(fds[0]);
         
-        std::string sockName = "fuzz_socket"; 
+        std::string sockName = "fuzz_socket";
         HiviewDFX::ServiceController serviceController(std::move(serverSocket), logCollector, hilogBuffer, kmsgBuffer);
         
         HiviewDFX::CmdList cmdList;
@@ -421,9 +419,11 @@ namespace OHOS {
         cmdList.push_back(IoctlCmd::KMSG_ENABLE_RQST);
         
         std::atomic<bool> stopLoop = false;
-        std::thread serverThread([&serviceController, &stopLoop, &cmdList](){
-            serviceController.CommunicationLoop(stopLoop, cmdList);
-        });
+        std::thread serverThread(
+            [&serviceController,&stopLoop,&cmdList](){
+                serviceController.CommunicationLoop(stopLoop,cmdList);
+            }
+        );
         
         std::vector<uint8_t> data = fdp.ConsumeRemainingBytesAsVector<uint8_t>();
         if (!data.empty()) {
@@ -432,7 +432,7 @@ namespace OHOS {
         
         std::this_thread::sleep_for(std::chrono::milliseconds(serviceCtrlHibernateMs));
         stopLoop = true;
-        close(fds[1]); 
+        close(fds[1]);
         if (serverThread.joinable()) {
             serverThread.join();
         }
@@ -600,11 +600,11 @@ namespace OHOS {
                 break;
             }
             case opSetIndex: {
-                 rotator.SetFileIndex(fdp.ConsumeIntegral<uint32_t>(), fdp.ConsumeBool());
-                 break;
+                rotator.SetFileIndex(fdp.ConsumeIntegral<uint32_t>(), fdp.ConsumeBool());
+                break;
             }
             default:
-                 break;
+                break;
         }
     }
 
@@ -625,7 +625,7 @@ namespace OHOS {
         
         int opCount = fdp.ConsumeIntegralInRange<int>(0, maxRotatorOpCount);
         for (int i = 0; i < opCount; ++i) {
-             TestLogPersisterRotatorOneOp(rotator, fdp);
+            TestLogPersisterRotatorOneOp(rotator, fdp);
         }
     }
 
@@ -650,17 +650,17 @@ namespace OHOS {
             uint8_t op = fdp.ConsumeIntegralInRange<uint8_t>(0, maxKmsgOpType);
             switch (op) {
                 case opStartStop: {
-                     logKmsg.Start();
-                     logKmsg.Stop();
-                     break;
+                    logKmsg.Start();
+                    logKmsg.Stop();
+                    break;
                 }
                 case opReadKmsg: {
-                     HiviewDFX::KmsgParser parser;
-                     logKmsg.LinuxReadOneKmsg(parser);
-                     break;
+                    HiviewDFX::KmsgParser parser;
+                    logKmsg.LinuxReadOneKmsg(parser);
+                    break;
                 }
                 default:
-                     break;
+                    break;
             }
         }
     }
@@ -687,7 +687,7 @@ namespace OHOS {
 
         HiviewDFX::LogPersisterBuffer inBuf;
         if (memset_s(inBuf.content, sizeof(inBuf.content), 0, sizeof(inBuf.content)) != EOK) {
-             return;
+            return;
         }
         
         size_t maxLen = MAX_PERSISTER_BUFFER_SIZE;
