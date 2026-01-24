@@ -59,7 +59,7 @@ public:
         : dataPtr(data), remainingBytes(size) {}
 
     template <typename T>
-    T consumeIntegral()
+    T ConsumeIntegral()
     {
         static_assert(std::is_integral<T>::value, "An integral type is required.");
         T value = 0;
@@ -68,64 +68,67 @@ public:
             bytesToConsume = remainingBytes;
         }
         if (bytesToConsume > 0) {
-            memcpy_s(&value, sizeof(value), dataPtr, bytesToConsume);
-            advance(bytesToConsume);
+            if (memcpy_s(&value, sizeof(value), dataPtr, bytesToConsume) != EOK) {
+                return 0;
+            }
+            Advance(bytesToConsume);
         }
         return value;
     }
 
     template <typename T>
-    T consumeIntegralInRange(T min, T max)
+    T ConsumeIntegralInRange(T min, T max)
     {
         static_assert(std::is_integral<T>::value, "An integral type is required.");
         if (min > max) {
             return min;
         }
         T range = max - min;
-        T value = consumeIntegral<T>();
+        T value = ConsumeIntegral<T>();
         if (range == std::numeric_limits<T>::max()) {
             return min + value;
         }
         return min + (value % (range + 1));
     }
 
-    bool consumeBool()
+    bool ConsumeBool()
     {
-        return (consumeIntegral<uint8_t>() % 2) != 0;
+        constexpr uint8_t mod = 2;
+        return (ConsumeIntegral<uint8_t>() % mod) != 0;
     }
 
-    std::string consumeBytesAsString(size_t length)
+    std::string ConsumeBytesAsString(size_t length)
     {
         size_t bytesToConsume = std::min(length, remainingBytes);
         std::string result(reinterpret_cast<const char*>(dataPtr), bytesToConsume);
-        advance(bytesToConsume);
+        Advance(bytesToConsume);
         return result;
     }
 
-    std::string consumeRandomLengthString(size_t maxLength)
+    std::string ConsumeRandomLengthString(size_t maxLength)
     {
-        return consumeBytesAsString(consumeIntegralInRange<size_t>(0, maxLength));
+        return ConsumeBytesAsString(ConsumeIntegralInRange<size_t>(0, maxLength));
     }
 
-    std::string consumeRemainingBytesAsString()
+    std::string ConsumeRemainingBytesAsString()
     {
-        return consumeBytesAsString(remainingBytes);
+        return ConsumeBytesAsString(remainingBytes);
     }
 
     template <typename T>
-    std::vector<T> consumeRemainingBytesAsVector()
+    std::vector<T> ConsumeRemainingBytesAsVector()
     {
         std::vector<T> result;
         size_t numElements = remainingBytes / sizeof(T);
         if (numElements > 0) {
             const T* start = reinterpret_cast<const T*>(dataPtr);
             result.assign(start, start + numElements);
-            advance(numElements * sizeof(T));
+            Advance(numElements * sizeof(T));
         }
         return result;
     }
 
-    size_t getRemainingBytes() const
+    size_t GetRemainingBytes() const
     {
         return remainingBytes;
     }
@@ -134,7 +137,7 @@ private:
     const uint8_t* dataPtr;
     size_t remainingBytes;
 
-    void advance(size_t bytes)
+    void Advance(size_t bytes)
     {
         dataPtr += bytes;
         remainingBytes -= bytes;
@@ -146,570 +149,640 @@ private:
 namespace OHOS {
     using namespace FuzzUtil;
 
-    bool DoTestHilogdApi(FuzzDataProvider& fdp)
+    constexpr uint8_t MIN_API_CHOICE = 0;
+    constexpr uint8_t MAX_API_CHOICE = 11;
+
+    constexpr uint8_t TEST_HILOG_BUFFER = 0;
+    constexpr uint8_t TEST_CMD_EXECUTOR = 1;
+    constexpr uint8_t TEST_LOG_COLLECTOR = 2;
+    constexpr uint8_t TEST_SERVICE_CONTROLLER = 3;
+    constexpr uint8_t TEST_LOG_FILTER = 4;
+    constexpr uint8_t TEST_LOG_PERSISTER = 5;
+    constexpr uint8_t TEST_LOG_PERSISTER_ROTATOR = 6;
+    constexpr uint8_t TEST_LOG_KMSG = 7;
+    constexpr uint8_t TEST_KMSG_PARSER = 8;
+    constexpr uint8_t TEST_LOG_COMPRESS = 9;
+    constexpr uint8_t TEST_LOG_DOMAINS = 10;
+    constexpr uint8_t TEST_LOG_STATS = 11;
+
+    void TestHilogBuffer(FuzzDataProvider& fdp)
     {
-        // Define constants avoiding magic numbers
-        constexpr uint8_t minApiChoice = 0;
-        constexpr uint8_t maxApiChoice = 11;
-        
-        constexpr uint8_t testHilogBuffer = 0;
-        constexpr uint8_t testCmdExecutor = 1;
-        constexpr uint8_t testLogCollector = 2;
-        constexpr uint8_t testServiceController = 3;
-        constexpr uint8_t testLogFilter = 4;
-        constexpr uint8_t testLogPersister = 5;
-        constexpr uint8_t testLogPersisterRotator = 6;
-        constexpr uint8_t testLogKmsg = 7;
-        constexpr uint8_t testKmsgParser = 8;
-        constexpr uint8_t testLogCompress = 9;
-        constexpr uint8_t testLogDomains = 10;
-        constexpr uint8_t testLogStats = 11;
+        constexpr int MAX_BUFFER_OP_COUNT = 50;
+        constexpr uint8_t MAX_BUFFER_OP_TYPE = 5;
+        constexpr uint16_t MAX_CONTENT_LEN = 100;
+        constexpr int MAX_QUERY_TAIL = 100;
+        constexpr uint8_t OP_INSERT = 0;
+        constexpr uint8_t OP_QUERY = 1;
+        constexpr uint8_t OP_DELETE = 2;
+        constexpr uint8_t OP_BUFF_LEN = 3;
+        constexpr uint8_t OP_COUNT_LOG = 4;
+        constexpr uint8_t OP_STATS = 5;
 
-        // Case 0: HilogBuffer
-        constexpr int maxBufferOpCount = 50;
-        constexpr uint8_t maxBufferOpType = 5;
-        constexpr uint16_t maxContentLen = 100;
-        constexpr int maxQueryTail = 100;
-        constexpr uint8_t opInsert = 0;
-        constexpr uint8_t opQuery = 1;
-        constexpr uint8_t opDelete = 2;
-        constexpr uint8_t opBuffLen = 3;
-        constexpr uint8_t opCountLog = 4;
-        constexpr uint8_t opStats = 5;
+        bool isSupportSkipLog = fdp.ConsumeBool();
+        HiviewDFX::HilogBuffer hilogBuffer(isSupportSkipLog);
 
-        // Case 1: CmdExecutor
-        constexpr int maxCmdCount = 10;
-        constexpr size_t maxSockNameLen = 20;
+        hilogBuffer.InitBuffHead();
+        hilogBuffer.InitBuffLen();
 
-        // Case 2: LogCollector
-        constexpr int maxCollectorOpCount = 20;
-        constexpr uint8_t maxCollectorOpType = 2;
-        constexpr uint16_t maxCollectorContentLen = 100;
-        constexpr uint8_t opInsertLog = 0;
-        constexpr uint8_t opFlowControl = 1;
-        constexpr uint8_t opDebuggable = 2;
-
-        // Case 3: ServiceController
-        constexpr int serviceCtrlHibernateMs = 10;
-
-        // Case 5: LogPersister
-        constexpr uint32_t minFileSize = 1024;
-        constexpr uint32_t maxFileSize = 1024 * 1024;
-        constexpr uint32_t minFileNum = 1;
-        constexpr uint32_t maxFileNum = 10;
-        constexpr size_t persisterTagLen = 10;
-        constexpr size_t msgExtraBuffer = 20;
-        constexpr int persisterHibernateMs = 10;
-        
-        // Case 6: LogPersisterRotator
-        constexpr uint8_t maxPathLen = 100;
-        constexpr uint32_t maxRotatorFiles = 100;
-        constexpr size_t maxSuffixLen = 10;
-        constexpr int maxRotatorOpCount = 20;
-        constexpr uint8_t maxRotatorOpType = 3;
-        constexpr size_t maxRotatorDataLen = 1024;
-        constexpr uint8_t opInit = 0;
-        constexpr uint8_t opInput = 1;
-        constexpr uint8_t opFinish = 2;
-        constexpr uint8_t opSetIndex = 3;
-
-        // Case 7: LogKmsg
-        constexpr int maxKmsgOpCount = 10;
-        constexpr uint8_t maxKmsgOpType = 2;
-        constexpr uint8_t opStartStop = 0;
-        constexpr uint8_t opReadKmsg = 1;
-
-        // Case 9: LogCompress
-        constexpr size_t maxCompressTypeLen = 20;
-        
-        // Case 11: LogStats
-        constexpr int maxStatsOpCount = 20;
-        constexpr uint8_t maxStatsOpType = 3;
-        constexpr size_t maxStatsTagLen = 16;
-        constexpr uint8_t opStatsCount = 0;
-        constexpr uint8_t opStatsReset = 1;
-        constexpr uint8_t opStatsGet = 2;
-
-        uint8_t apiChoice = fdp.consumeIntegralInRange<uint8_t>(minApiChoice, maxApiChoice);
-        switch(apiChoice){
-            case testHilogBuffer:{
-                // Test HilogBuffer
-                bool isSupportSkipLog = fdp.consumeBool();
-                HiviewDFX::HilogBuffer hilogBuffer(isSupportSkipLog);
-
-                hilogBuffer.InitBuffHead();
-                hilogBuffer.InitBuffLen();
-
-                int opCount = fdp.consumeIntegralInRange<int>(0, maxBufferOpCount);
-                for(int i = 0; i < opCount; ++i) {
-                    uint8_t op = fdp.consumeIntegralInRange<uint8_t>(0, maxBufferOpType);
-                    switch(op) {
-                        case opInsert: { // Insert
-                            uint16_t tagLen = fdp.consumeIntegralInRange<uint16_t>(1, MAX_TAG_LEN);
-                            uint16_t contentLen = fdp.consumeIntegralInRange<uint16_t>(1, maxContentLen);
-                            size_t totalLen = sizeof(HilogMsg) + tagLen + contentLen;
-                            std::vector<uint8_t> buf(totalLen);
-                            HilogMsg* msg = reinterpret_cast<HilogMsg*>(buf.data());
-                            msg->len = totalLen;
-                            msg->version = 0;
-                            msg->type = fdp.consumeIntegral<uint16_t>();
-                            msg->level = fdp.consumeIntegral<uint16_t>();
-                            msg->tagLen = tagLen;
-                            msg->tv_sec = fdp.consumeIntegral<uint32_t>();
-                            msg->tv_nsec = fdp.consumeIntegral<uint32_t>();
-                            msg->mono_sec = fdp.consumeIntegral<uint32_t>();
-                            msg->pid = fdp.consumeIntegral<uint32_t>();
-                            msg->tid = fdp.consumeIntegral<uint32_t>();
-                            msg->domain = fdp.consumeIntegral<uint32_t>();
-                            
-                            std::fill(buf.begin() + sizeof(HilogMsg), buf.end(), 'A');
-                            buf[sizeof(HilogMsg) + tagLen - 1] = '\0';
-                            buf[totalLen - 1] = '\0';
-
-                            bool isFull = false;
-                            hilogBuffer.Insert(*msg, isFull);
-                            break;
-                        }
-                        case opQuery: { // Query
-                            HiviewDFX::LogFilter filter;
-                            memset_s(&filter, sizeof(HiviewDFX::LogFilter), 0, sizeof(HiviewDFX::LogFilter));
-                            filter.types = fdp.consumeIntegral<uint16_t>();
-                            filter.levels = fdp.consumeIntegral<uint16_t>();
-                            filter.blackDomain = fdp.consumeBool();
-                            filter.domainCount = fdp.consumeIntegralInRange<uint8_t>(0, MAX_DOMAINS);
-                            for(int k=0; k < filter.domainCount; ++k) filter.domains[k] = fdp.consumeIntegral<uint32_t>();
-                            
-                            filter.blackTag = fdp.consumeBool();
-                            filter.tagCount = fdp.consumeIntegralInRange<uint8_t>(0, MAX_TAGS);
-                            for(int k=0; k < filter.tagCount; ++k) {
-                                std::string t = fdp.consumeRandomLengthString(MAX_TAG_LEN - 1);
-                                strncpy_s(filter.tags[k], MAX_TAG_LEN, t.c_str(), MAX_TAG_LEN - 1);
-                            }
-
-                            filter.blackPid = fdp.consumeBool();
-                            filter.pidCount = fdp.consumeIntegralInRange<int>(0, MAX_PIDS);
-                            for(int k=0; k < filter.pidCount; ++k) filter.pids[k] = fdp.consumeIntegral<uint32_t>();
-
-                            HiviewDFX::HilogBuffer::ReaderId id = (HiviewDFX::HilogBuffer::ReaderId)&hilogBuffer;
-                            hilogBuffer.Query(filter, id, fdp.consumeIntegralInRange<int>(0, maxQueryTail));
-                            break;
-                        }
-                        case opDelete: { // Delete
-                            hilogBuffer.Delete(fdp.consumeIntegral<uint16_t>());
-                            break;
-                        }
-                        case opBuffLen: { // Set/Get BuffLen
-                            uint16_t type = fdp.consumeIntegral<uint16_t>();
-                            hilogBuffer.GetBuffLen(type);
-                            hilogBuffer.SetBuffLen(type, fdp.consumeIntegral<uint64_t>());
-                            break;
-                        }
-                        case opCountLog: { // CountLog
-                            HiviewDFX::StatsInfo info;
-                            info.level = fdp.consumeIntegral<uint16_t>();
-                            info.type = fdp.consumeIntegral<uint16_t>();
-                            info.len = fdp.consumeIntegral<uint16_t>();
-                            info.dropped = fdp.consumeIntegral<uint16_t>();
-                            info.domain = fdp.consumeIntegral<uint32_t>();
-                            info.pid = fdp.consumeIntegral<uint32_t>();
-                            info.tv_sec = fdp.consumeIntegral<uint32_t>();
-                            info.tv_nsec = fdp.consumeIntegral<uint32_t>();
-                            info.mono_sec = fdp.consumeIntegral<uint32_t>();
-                            info.tag = fdp.consumeRandomLengthString(16);
-                            hilogBuffer.CountLog(info);
-                            break;
-                        }
-                        case opStats: { // Stats
-                            hilogBuffer.GetStatsInfo();
-                            if(fdp.consumeBool()) hilogBuffer.ResetStats();
-                            break;
-                        }
-                    }
-                }
-                break;
-            }
-            case testCmdExecutor:{
-                // Test CmdExecutor
-                bool isSupportSkipLog = fdp.consumeBool();
-                HiviewDFX::HilogBuffer hilogBuffer(isSupportSkipLog);
-                HiviewDFX::HilogBuffer kmsgBuffer(isSupportSkipLog); // Use hilog buffer for test for kmsg
-                HiviewDFX::LogCollector logCollector(hilogBuffer);
-                HiviewDFX::CmdList cmdList;
-                
-                int cmdCount = fdp.consumeIntegralInRange<int>(0, maxCmdCount);
-                for(int i=0; i< cmdCount; ++i) {
-                    cmdList.push_back((IoctlCmd)fdp.consumeIntegral<uint8_t>());
-                }
-
-                std::string sockName = fdp.consumeRandomLengthString(maxSockNameLen);
-                if (sockName.empty()) sockName = "fuzz_sock";
-                HiviewDFX::CmdExecutor executor(logCollector, hilogBuffer, kmsgBuffer, cmdList, sockName);
-                break;
-            }
-            case testLogCollector:{
-                // Test LogCollector
-                bool isSupportSkipLog = fdp.consumeBool();
-                HiviewDFX::HilogBuffer hilogBuffer(isSupportSkipLog);
-                HiviewDFX::LogCollector logCollector(hilogBuffer);
-
-                int opCount = fdp.consumeIntegralInRange<int>(0, maxCollectorOpCount);
-                for(int i = 0; i < opCount; ++i) {
-                    uint8_t op = fdp.consumeIntegralInRange<uint8_t>(0, maxCollectorOpType);
-                    switch(op) {
-                        case opInsertLog: { // InsertLogToBuffer
-                            uint16_t tagLen = fdp.consumeIntegralInRange<uint16_t>(1, MAX_TAG_LEN);
-                            uint16_t contentLen = fdp.consumeIntegralInRange<uint16_t>(1, maxCollectorContentLen);
-                            size_t totalLen = sizeof(HilogMsg) + tagLen + contentLen;
-                            std::vector<uint8_t> buf(totalLen);
-                            HilogMsg* msg = reinterpret_cast<HilogMsg*>(buf.data());
-                            msg->len = totalLen;
-                            msg->version = 0;
-                            msg->type = fdp.consumeIntegral<uint16_t>();
-                            msg->level = fdp.consumeIntegral<uint16_t>();
-                            msg->tagLen = tagLen;
-                            msg->tv_sec = fdp.consumeIntegral<uint32_t>();
-                            msg->tv_nsec = fdp.consumeIntegral<uint32_t>();
-                            msg->mono_sec = fdp.consumeIntegral<uint32_t>();
-                            msg->pid = fdp.consumeIntegral<uint32_t>();
-                            msg->tid = fdp.consumeIntegral<uint32_t>();
-                            msg->domain = fdp.consumeIntegral<uint32_t>();
-                            
-                            std::fill(buf.begin() + sizeof(HilogMsg), buf.end(), 'A');
-                            buf[sizeof(HilogMsg) + tagLen - 1] = '\0';
-                            buf[totalLen - 1] = '\0';
-
-                            logCollector.InsertLogToBuffer(*msg);
-                            break;
-                        }
-                        case opFlowControl: { // SetLogFlowControl
-                            logCollector.SetLogFlowControl(fdp.consumeBool());
-                            break;
-                        }
-                        case opDebuggable: { // SetDebuggable
-                            logCollector.SetDebuggable(fdp.consumeBool());
-                            break;
-                        }
-                    }
-                }
-                break;
-            }
-            case testServiceController:{
-                // Test ServiceController
-                bool isSupportSkipLog = fdp.consumeBool();
-                HiviewDFX::HilogBuffer hilogBuffer(isSupportSkipLog);
-                HiviewDFX::HilogBuffer kmsgBuffer(isSupportSkipLog);
-                HiviewDFX::LogCollector logCollector(hilogBuffer);
-                
-                int fds[2] = {-1, -1};
-                if (socketpair(AF_UNIX, SOCK_SEQPACKET, 0, fds) != 0) {
-                    break;
-                }
-                
-                std::unique_ptr<HiviewDFX::Socket> serverSocket = std::make_unique<HiviewDFX::Socket>(SOCK_SEQPACKET);
-                serverSocket->SetHandler(fds[0]);
-                
-                std::string sockName = "fuzz_socket"; 
-                HiviewDFX::ServiceController serviceController(std::move(serverSocket), logCollector, hilogBuffer, kmsgBuffer);
-                
-                HiviewDFX::CmdList cmdList;
-                cmdList.push_back(IoctlCmd::OUTPUT_RQST);
-                cmdList.push_back(IoctlCmd::PERSIST_START_RQST);
-                cmdList.push_back(IoctlCmd::PERSIST_STOP_RQST);
-                cmdList.push_back(IoctlCmd::PERSIST_QUERY_RQST);
-                cmdList.push_back(IoctlCmd::PERSIST_REFRESH_RQST);
-                cmdList.push_back(IoctlCmd::BUFFERSIZE_GET_RQST);
-                cmdList.push_back(IoctlCmd::BUFFERSIZE_SET_RQST);
-                cmdList.push_back(IoctlCmd::STATS_QUERY_RQST);
-                cmdList.push_back(IoctlCmd::STATS_CLEAR_RQST);
-                cmdList.push_back(IoctlCmd::DOMAIN_FLOWCTRL_RQST);
-                cmdList.push_back(IoctlCmd::LOG_REMOVE_RQST);
-                cmdList.push_back(IoctlCmd::KMSG_ENABLE_RQST);
-                
-                std::atomic<bool> stopLoop = false;
-                std::thread serverThread([&serviceController, &stopLoop, &cmdList](){
-                    serviceController.CommunicationLoop(stopLoop, cmdList);
-                });
-                
-                std::vector<uint8_t> data = fdp.consumeRemainingBytesAsVector<uint8_t>();
-                if (!data.empty()) {
-                    write(fds[1], data.data(), data.size());
-                }
-                
-                std::this_thread::sleep_for(std::chrono::milliseconds(serviceCtrlHibernateMs));
-                stopLoop = true;
-                close(fds[1]); 
-                if (serverThread.joinable()) {
-                    serverThread.join();
-                }
-                break;
-            }
-            case testLogFilter:{
-                // Test LogFilter
-                HiviewDFX::LogFilter filter;
-                memset_s(&filter, sizeof(HiviewDFX::LogFilter), 0, sizeof(HiviewDFX::LogFilter));
-                filter.types = fdp.consumeIntegral<uint16_t>();
-                filter.levels = fdp.consumeIntegral<uint16_t>();
-                filter.blackDomain = fdp.consumeBool();
-                filter.domainCount = fdp.consumeIntegralInRange<uint8_t>(0, MAX_DOMAINS);
-                for(int k=0; k < filter.domainCount; ++k) filter.domains[k] = fdp.consumeIntegral<uint32_t>();
-                
-                filter.blackTag = fdp.consumeBool();
-                filter.tagCount = fdp.consumeIntegralInRange<uint8_t>(0, MAX_TAGS);
-                for(int k=0; k < filter.tagCount; ++k) {
-                    std::string t = fdp.consumeRandomLengthString(MAX_TAG_LEN - 1);
-                    strncpy_s(filter.tags[k], MAX_TAG_LEN, t.c_str(), MAX_TAG_LEN - 1);
-                }
-
-                filter.blackPid = fdp.consumeBool();
-                filter.pidCount = fdp.consumeIntegralInRange<int>(0, MAX_PIDS);
-                for(int k=0; k < filter.pidCount; ++k) filter.pids[k] = fdp.consumeIntegral<uint32_t>();
-
-                std::string regex = fdp.consumeRandomLengthString(MAX_REGEX_STR_LEN - 1);
-                strncpy_s(filter.regex, MAX_REGEX_STR_LEN, regex.c_str(), MAX_REGEX_STR_LEN - 1);
-                
-                filter.Print();
-                break;
-            }
-            case testLogPersister:{
-                // Test LogPersister
-                HiviewDFX::LogPersister::Clear();
-                bool isSupportSkipLog = fdp.consumeBool();
-                HiviewDFX::HilogBuffer hilogBuffer(isSupportSkipLog);
-                
-                std::shared_ptr<HiviewDFX::LogPersister> persister = HiviewDFX::LogPersister::CreateLogPersister(hilogBuffer);
-                if (persister) {
-                    HiviewDFX::PersistRecoveryInfo info;
-                    memset_s(&info, sizeof(info), 0, sizeof(info));
-                    info.index = 0;
-                    info.msg.compressAlg = 0;
-                    std::string p = "fuzz_log";
-                    strncpy_s(info.msg.filePath, FILE_PATH_MAX_LEN, p.c_str(), FILE_PATH_MAX_LEN - 1);
-                    info.msg.fileSize = fdp.consumeIntegralInRange<uint32_t>(minFileSize, maxFileSize);
-                    info.msg.fileNum = fdp.consumeIntegralInRange<uint32_t>(minFileNum, maxFileNum);
-                    info.msg.jobId = fdp.consumeIntegral<uint32_t>();
-                    
-                    persister->Init(info, false);
-                    persister->Start();
-                    
-                    size_t totalLen = sizeof(HilogMsg) + persisterTagLen + msgExtraBuffer;
+        int opCount = fdp.ConsumeIntegralInRange<int>(0, MAX_BUFFER_OP_COUNT);
+        for (int i = 0; i < opCount; ++i) {
+            uint8_t op = fdp.ConsumeIntegralInRange<uint8_t>(0, MAX_BUFFER_OP_TYPE);
+            switch (op) {
+                case OP_INSERT: {
+                    uint16_t tagLen = fdp.ConsumeIntegralInRange<uint16_t>(1, MAX_TAG_LEN);
+                    uint16_t contentLen = fdp.ConsumeIntegralInRange<uint16_t>(1, MAX_CONTENT_LEN);
+                    size_t totalLen = sizeof(HilogMsg) + tagLen + contentLen;
                     std::vector<uint8_t> buf(totalLen);
                     HilogMsg* msg = reinterpret_cast<HilogMsg*>(buf.data());
                     msg->len = totalLen;
-                    msg->tagLen = persisterTagLen;
-                    msg->level = 1;
-                    msg->type = 1;
+                    msg->version = 0;
+                    msg->type = fdp.ConsumeIntegral<uint16_t>();
+                    msg->level = fdp.ConsumeIntegral<uint16_t>();
+                    msg->tagLen = tagLen;
+                    msg->tv_sec = fdp.ConsumeIntegral<uint32_t>();
+                    msg->tv_nsec = fdp.ConsumeIntegral<uint32_t>();
+                    msg->mono_sec = fdp.ConsumeIntegral<uint32_t>();
+                    msg->pid = fdp.ConsumeIntegral<uint32_t>();
+                    msg->tid = fdp.ConsumeIntegral<uint32_t>();
+                    msg->domain = fdp.ConsumeIntegral<uint32_t>();
+                    
                     std::fill(buf.begin() + sizeof(HilogMsg), buf.end(), 'A');
-                    buf[totalLen-1] = 0;
+                    buf[sizeof(HilogMsg) + tagLen - 1] = '\0';
+                    buf[totalLen - 1] = '\0';
+
                     bool isFull = false;
                     hilogBuffer.Insert(*msg, isFull);
+                    break;
+                }
+                case OP_QUERY: {
+                    HiviewDFX::LogFilter filter;
+                    if (memset_s(&filter, sizeof(HiviewDFX::LogFilter), 0, sizeof(HiviewDFX::LogFilter)) != EOK) {
+                        return;
+                    }
+                    filter.types = fdp.ConsumeIntegral<uint16_t>();
+                    filter.levels = fdp.ConsumeIntegral<uint16_t>();
+                    filter.blackDomain = fdp.ConsumeBool();
+                    filter.domainCount = fdp.ConsumeIntegralInRange<uint8_t>(0, MAX_DOMAINS);
+                    for (int k = 0; k < filter.domainCount; ++k) {
+                        filter.domains[k] = fdp.ConsumeIntegral<uint32_t>();
+                    }
                     
-                    std::this_thread::sleep_for(std::chrono::milliseconds(persisterHibernateMs));
-                    HiviewDFX::LogPersistQueryResult result;
-                    persister->FillInfo(result);
-                    persister->Stop();
-                    persister->Deinit();
-                }
-                break;
-            }
-            case testLogPersisterRotator:{
-                // Test LogPersisterRotator
-                uint8_t length = fdp.consumeIntegralInRange<uint8_t>(1, maxPathLen);
-                std::string logsPath = fdp.consumeRandomLengthString(length);
-                uint32_t id = fdp.consumeIntegral<uint32_t>();
-                uint32_t maxFiles = fdp.consumeIntegralInRange<uint32_t>(1, maxRotatorFiles);
-                std::string suffix = fdp.consumeRandomLengthString(maxSuffixLen);
-                
-                HiviewDFX::LogPersisterRotator rotator(logsPath, id, maxFiles, suffix);
-                
-                int opCount = fdp.consumeIntegralInRange<int>(0, maxRotatorOpCount);
-                for(int i = 0; i < opCount; ++i) {
-                    uint8_t op = fdp.consumeIntegralInRange<uint8_t>(0, maxRotatorOpType);
-                    switch(op) {
-                        case opInit: { // Init
-                            HiviewDFX::PersistRecoveryInfo info;
-                            memset_s(&info, sizeof(info), 0, sizeof(info));
-                            info.index = fdp.consumeIntegral<uint32_t>();
-                            info.msg.compressAlg = fdp.consumeIntegral<uint16_t>();
-                            std::string p = fdp.consumeRandomLengthString(FILE_PATH_MAX_LEN - 1);
-                            strncpy_s(info.msg.filePath, FILE_PATH_MAX_LEN, p.c_str(), FILE_PATH_MAX_LEN - 1);
-                            info.msg.fileSize = fdp.consumeIntegral<uint32_t>();
-                            info.msg.fileNum = fdp.consumeIntegral<uint32_t>();
-                            info.msg.jobId = fdp.consumeIntegral<uint32_t>();
-                            
-                            // Fill LogFilter
-                            HiviewDFX::LogFilter& filter = info.msg.filter;
-                            filter.types = fdp.consumeIntegral<uint16_t>();
-                            filter.levels = fdp.consumeIntegral<uint16_t>();
-                            filter.blackDomain = fdp.consumeBool();
-                            filter.domainCount = fdp.consumeIntegralInRange<uint8_t>(0, MAX_DOMAINS);
-                            for(int k=0; k < filter.domainCount; ++k) filter.domains[k] = fdp.consumeIntegral<uint32_t>();
-                            
-                            filter.blackTag = fdp.consumeBool();
-                            filter.tagCount = fdp.consumeIntegralInRange<uint8_t>(0, MAX_TAGS);
-                            for(int k=0; k < filter.tagCount; ++k) {
-                                std::string t = fdp.consumeRandomLengthString(MAX_TAG_LEN - 1);
-                                strncpy_s(filter.tags[k], MAX_TAG_LEN, t.c_str(), MAX_TAG_LEN - 1);
-                            }
-
-                            filter.blackPid = fdp.consumeBool();
-                            filter.pidCount = fdp.consumeIntegralInRange<int>(0, MAX_PIDS);
-                            for(int k=0; k < filter.pidCount; ++k) filter.pids[k] = fdp.consumeIntegral<uint32_t>();
-                            
-                            rotator.Init(info, fdp.consumeBool());
-                            break;
-                        }
-                        case opInput: { // Input
-                            std::string data = fdp.consumeRandomLengthString(maxRotatorDataLen);
-                            rotator.Input(data.c_str(), data.length());
-                            break;
-                        }
-                        case opFinish: { // FinishInput
-                            rotator.FinishInput();
-                            break;
-                        }
-                        case opSetIndex: { // SetFileIndex
-                             rotator.SetFileIndex(fdp.consumeIntegral<uint32_t>(), fdp.consumeBool());
-                             break;
+                    filter.blackTag = fdp.ConsumeBool();
+                    filter.tagCount = fdp.ConsumeIntegralInRange<uint8_t>(0, MAX_TAGS);
+                    for (int k = 0; k < filter.tagCount; ++k) {
+                        std::string t = fdp.ConsumeRandomLengthString(MAX_TAG_LEN - 1);
+                        if (strncpy_s(filter.tags[k], MAX_TAG_LEN, t.c_str(), MAX_TAG_LEN - 1) != EOK) {
+                            continue;
                         }
                     }
-                }
-                break;
-            }
-            case testLogKmsg:{
-                // Test LogKmsg
-                static HiviewDFX::HilogBuffer* sharedBuffer = nullptr;
-                if (!sharedBuffer) {
-                    sharedBuffer = new HiviewDFX::HilogBuffer(false);
-                    sharedBuffer->InitBuffHead();
-                    sharedBuffer->InitBuffLen();
-                }
-                
-                HiviewDFX::LogKmsg& logKmsg = HiviewDFX::LogKmsg::GetInstance(*sharedBuffer);
-                
-                int opCount = fdp.consumeIntegralInRange<int>(0, maxKmsgOpCount);
-                for(int i = 0; i < opCount; ++i) {
-                    uint8_t op = fdp.consumeIntegralInRange<uint8_t>(0, maxKmsgOpType);
-                    switch(op) {
-                        case opStartStop: { // Start and Stop
-                             logKmsg.Start();
-                             logKmsg.Stop();
-                             break;
-                        }
-                        case opReadKmsg: { // LinuxReadOneKmsg
-                             HiviewDFX::KmsgParser parser;
-                             logKmsg.LinuxReadOneKmsg(parser);
-                             break;
-                        }
-                        default:
-                             break;
+
+                    filter.blackPid = fdp.ConsumeBool();
+                    filter.pidCount = fdp.ConsumeIntegralInRange<int>(0, MAX_PIDS);
+                    for (int k = 0; k < filter.pidCount; ++k) {
+                        filter.pids[k] = fdp.ConsumeIntegral<uint32_t>();
                     }
-                }
-                break;
-            }
-            case testKmsgParser:{
-                // Test KmsgParser
-                std::vector<char> kmsgBuffer = fdp.consumeRemainingBytesAsVector<char>();
-                if (kmsgBuffer.empty()) {
-                    std::string dummy = "<6>[    0.000000] Test kernel log message";
-                    kmsgBuffer.assign(dummy.begin(), dummy.end());
-                }
-                HiviewDFX::KmsgParser::ParseKmsg(kmsgBuffer);
-                break;
-            }
-            case testLogCompress:{
-                // Test LogCompress
-                uint16_t typeVal = fdp.consumeIntegral<uint16_t>();
-                HiviewDFX::LogCompress::CompressType2Str(typeVal);
-                
-                std::string typeStr = fdp.consumeRandomLengthString(maxCompressTypeLen);
-                HiviewDFX::LogCompress::Str2CompressType(typeStr);
 
-                HiviewDFX::LogPersisterBuffer inBuf;
-                memset_s(inBuf.content, sizeof(inBuf.content), 0, sizeof(inBuf.content));
-                
-                size_t maxLen = MAX_PERSISTER_BUFFER_SIZE;
-                std::string rawData = fdp.consumeBytesAsString(maxLen);
-                
-                if (rawData.length() > 0) {
-                    size_t copyLen = std::min((size_t)MAX_PERSISTER_BUFFER_SIZE, rawData.length());
-                    memcpy_s(inBuf.content, MAX_PERSISTER_BUFFER_SIZE, rawData.data(), copyLen);
-                    inBuf.offset = static_cast<uint32_t>(copyLen);
-                } else {
-                    inBuf.offset = 0;
+                    HiviewDFX::HilogBuffer::ReaderId id = (HiviewDFX::HilogBuffer::ReaderId)&hilogBuffer;
+                    hilogBuffer.Query(filter, id, fdp.ConsumeIntegralInRange<int>(0, MAX_QUERY_TAIL));
+                    break;
                 }
+                case OP_DELETE: {
+                    hilogBuffer.Delete(fdp.ConsumeIntegral<uint16_t>());
+                    break;
+                }
+                case OP_BUFF_LEN: {
+                    uint16_t type = fdp.ConsumeIntegral<uint16_t>();
+                    hilogBuffer.GetBuffLen(type);
+                    hilogBuffer.SetBuffLen(type, fdp.ConsumeIntegral<uint64_t>());
+                    break;
+                }
+                case OP_COUNT_LOG: {
+                    HiviewDFX::StatsInfo info;
+                    info.level = fdp.ConsumeIntegral<uint16_t>();
+                    info.type = fdp.ConsumeIntegral<uint16_t>();
+                    info.len = fdp.ConsumeIntegral<uint16_t>();
+                    info.dropped = fdp.ConsumeIntegral<uint16_t>();
+                    info.domain = fdp.ConsumeIntegral<uint32_t>();
+                    info.pid = fdp.ConsumeIntegral<uint32_t>();
+                    info.tv_sec = fdp.ConsumeIntegral<uint32_t>();
+                    info.tv_nsec = fdp.ConsumeIntegral<uint32_t>();
+                    info.mono_sec = fdp.ConsumeIntegral<uint32_t>();
+                    constexpr size_t COUNT_LOG_TAG_LEN = 16;
+                    info.tag = fdp.ConsumeRandomLengthString(COUNT_LOG_TAG_LEN);
+                    hilogBuffer.CountLog(info);
+                    break;
+                }
+                case OP_STATS: {
+                    hilogBuffer.GetStatsInfo();
+                    if (fdp.ConsumeBool()) {
+                        hilogBuffer.ResetStats();
+                    }
+                    break;
+                }
+                default: {
+                    break;
+                }
+            }
+        }
+    }
 
-                HiviewDFX::LogPersisterBuffer outBuf;
-                
-                HiviewDFX::NoneCompress noneCompress;
-                noneCompress.Compress(inBuf, outBuf);
-                
-                HiviewDFX::ZlibCompress zlibCompress;
-                zlibCompress.Compress(inBuf, outBuf);
-                
-                HiviewDFX::ZstdCompress zstdCompress;
-                zstdCompress.Compress(inBuf, outBuf);
-                break;
+    void TestCmdExecutor(FuzzDataProvider& fdp)
+    {
+        constexpr int MAX_CMD_COUNT = 10;
+        constexpr size_t MAX_SOCK_NAME_LEN = 20;
+
+        bool isSupportSkipLog = fdp.ConsumeBool();
+        HiviewDFX::HilogBuffer hilogBuffer(isSupportSkipLog);
+        HiviewDFX::HilogBuffer kmsgBuffer(isSupportSkipLog); // Use hilog buffer for test for kmsg
+        HiviewDFX::LogCollector logCollector(hilogBuffer);
+        HiviewDFX::CmdList cmdList;
+        
+        int cmdCount = fdp.ConsumeIntegralInRange<int>(0, MAX_CMD_COUNT);
+        for (int i = 0; i < cmdCount; ++i) {
+            cmdList.push_back((IoctlCmd)fdp.ConsumeIntegral<uint8_t>());
+        }
+
+        std::string sockName = fdp.ConsumeRandomLengthString(MAX_SOCK_NAME_LEN);
+        if (sockName.empty()) {
+            sockName = "fuzz_sock";
+        }
+        HiviewDFX::CmdExecutor executor(logCollector, hilogBuffer, kmsgBuffer, cmdList, sockName);
+    }
+
+    void TestLogCollector(FuzzDataProvider& fdp)
+    {
+        constexpr int MAX_COLLECTOR_OP_COUNT = 20;
+        constexpr uint8_t MAX_COLLECTOR_OP_TYPE = 2;
+        constexpr uint16_t MAX_COLLECTOR_CONTENT_LEN = 100;
+        constexpr uint8_t OP_INSERT_LOG = 0;
+        constexpr uint8_t OP_FLOW_CONTROL = 1;
+        constexpr uint8_t OP_DEBUGGABLE = 2;
+
+        bool isSupportSkipLog = fdp.ConsumeBool();
+        HiviewDFX::HilogBuffer hilogBuffer(isSupportSkipLog);
+        HiviewDFX::LogCollector logCollector(hilogBuffer);
+
+        int opCount = fdp.ConsumeIntegralInRange<int>(0, MAX_COLLECTOR_OP_COUNT);
+        for (int i = 0; i < opCount; ++i) {
+            uint8_t op = fdp.ConsumeIntegralInRange<uint8_t>(0, MAX_COLLECTOR_OP_TYPE);
+            switch (op) {
+                case OP_INSERT_LOG: {
+                    uint16_t tagLen = fdp.ConsumeIntegralInRange<uint16_t>(1, MAX_TAG_LEN);
+                    uint16_t contentLen = fdp.ConsumeIntegralInRange<uint16_t>(1, MAX_COLLECTOR_CONTENT_LEN);
+                    size_t totalLen = sizeof(HilogMsg) + tagLen + contentLen;
+                    std::vector<uint8_t> buf(totalLen);
+                    HilogMsg* msg = reinterpret_cast<HilogMsg*>(buf.data());
+                    msg->len = totalLen;
+                    msg->version = 0;
+                    msg->type = fdp.ConsumeIntegral<uint16_t>();
+                    msg->level = fdp.ConsumeIntegral<uint16_t>();
+                    msg->tagLen = tagLen;
+                    msg->tv_sec = fdp.ConsumeIntegral<uint32_t>();
+                    msg->tv_nsec = fdp.ConsumeIntegral<uint32_t>();
+                    msg->mono_sec = fdp.ConsumeIntegral<uint32_t>();
+                    msg->pid = fdp.ConsumeIntegral<uint32_t>();
+                    msg->tid = fdp.ConsumeIntegral<uint32_t>();
+                    msg->domain = fdp.ConsumeIntegral<uint32_t>();
+                    
+                    std::fill(buf.begin() + sizeof(HilogMsg), buf.end(), 'A');
+                    buf[sizeof(HilogMsg) + tagLen - 1] = '\0';
+                    buf[totalLen - 1] = '\0';
+
+                    logCollector.InsertLogToBuffer(*msg);
+                    break;
+                }
+                case OP_FLOW_CONTROL: {
+                    logCollector.SetLogFlowControl(fdp.ConsumeBool());
+                    break;
+                }
+                case OP_DEBUGGABLE: {
+                    logCollector.SetDebuggable(fdp.ConsumeBool());
+                    break;
+                }
             }
-            case testLogDomains:{
-                // Test LogDomains
-                uint16_t type = fdp.consumeIntegral<uint16_t>();
-                uint32_t domain = fdp.consumeIntegral<uint32_t>();
-                HiviewDFX::IsValidDomain((LogType)type, domain);
-                break;
+        }
+    }
+
+    void TestServiceController(FuzzDataProvider& fdp)
+    {
+        constexpr int SERVICE_CTRL_HIBERNATE_MS = 10;
+        bool isSupportSkipLog = fdp.ConsumeBool();
+        HiviewDFX::HilogBuffer hilogBuffer(isSupportSkipLog);
+        HiviewDFX::HilogBuffer kmsgBuffer(isSupportSkipLog);
+        HiviewDFX::LogCollector logCollector(hilogBuffer);
+        
+        int fds[2] = {-1, -1};
+        if (socketpair(AF_UNIX, SOCK_SEQPACKET, 0, fds) != 0) {
+            return;
+        }
+        
+        std::unique_ptr<HiviewDFX::Socket> serverSocket = std::make_unique<HiviewDFX::Socket>(SOCK_SEQPACKET);
+        serverSocket->SetHandler(fds[0]);
+        
+        std::string sockName = "fuzz_socket"; 
+        HiviewDFX::ServiceController serviceController(std::move(serverSocket), logCollector, hilogBuffer, kmsgBuffer);
+        
+        HiviewDFX::CmdList cmdList;
+        cmdList.push_back(IoctlCmd::OUTPUT_RQST);
+        cmdList.push_back(IoctlCmd::PERSIST_START_RQST);
+        cmdList.push_back(IoctlCmd::PERSIST_STOP_RQST);
+        cmdList.push_back(IoctlCmd::PERSIST_QUERY_RQST);
+        cmdList.push_back(IoctlCmd::PERSIST_REFRESH_RQST);
+        cmdList.push_back(IoctlCmd::BUFFERSIZE_GET_RQST);
+        cmdList.push_back(IoctlCmd::BUFFERSIZE_SET_RQST);
+        cmdList.push_back(IoctlCmd::STATS_QUERY_RQST);
+        cmdList.push_back(IoctlCmd::STATS_CLEAR_RQST);
+        cmdList.push_back(IoctlCmd::DOMAIN_FLOWCTRL_RQST);
+        cmdList.push_back(IoctlCmd::LOG_REMOVE_RQST);
+        cmdList.push_back(IoctlCmd::KMSG_ENABLE_RQST);
+        
+        std::atomic<bool> stopLoop = false;
+        std::thread serverThread([&serviceController, &stopLoop, &cmdList](){
+            serviceController.CommunicationLoop(stopLoop, cmdList);
+        });
+        
+        std::vector<uint8_t> data = fdp.ConsumeRemainingBytesAsVector<uint8_t>();
+        if (!data.empty()) {
+            write(fds[1], data.data(), data.size());
+        }
+        
+        std::this_thread::sleep_for(std::chrono::milliseconds(SERVICE_CTRL_HIBERNATE_MS));
+        stopLoop = true;
+        close(fds[1]); 
+        if (serverThread.joinable()) {
+            serverThread.join();
+        }
+    }
+
+    void TestLogFilter(FuzzDataProvider& fdp)
+    {
+        HiviewDFX::LogFilter filter;
+        if (memset_s(&filter, sizeof(HiviewDFX::LogFilter), 0, sizeof(HiviewDFX::LogFilter)) != EOK) {
+            return;
+        }
+        filter.types = fdp.ConsumeIntegral<uint16_t>();
+        filter.levels = fdp.ConsumeIntegral<uint16_t>();
+        filter.blackDomain = fdp.ConsumeBool();
+        filter.domainCount = fdp.ConsumeIntegralInRange<uint8_t>(0, MAX_DOMAINS);
+        for (int k = 0; k < filter.domainCount; ++k) {
+            filter.domains[k] = fdp.ConsumeIntegral<uint32_t>();
+        }
+        
+        filter.blackTag = fdp.ConsumeBool();
+        filter.tagCount = fdp.ConsumeIntegralInRange<uint8_t>(0, MAX_TAGS);
+        for (int k = 0; k < filter.tagCount; ++k) {
+            std::string t = fdp.ConsumeRandomLengthString(MAX_TAG_LEN - 1);
+            if (strncpy_s(filter.tags[k], MAX_TAG_LEN, t.c_str(), MAX_TAG_LEN - 1) != EOK) {
+                continue;
             }
-            case testLogStats:{
-                // Test LogStats
-                HiviewDFX::LogStats stats;
-                
-                int opCount = fdp.consumeIntegralInRange<int>(0, maxStatsOpCount);
-                for(int i = 0; i < opCount; ++i) {
-                    uint8_t op = fdp.consumeIntegralInRange<uint8_t>(0, maxStatsOpType);
-                    switch(op) {
-                        case opStatsCount: { // Count
-                            HiviewDFX::StatsInfo info;
-                            info.level = fdp.consumeIntegral<uint16_t>();
-                            info.type = fdp.consumeIntegral<uint16_t>();
-                            info.len = fdp.consumeIntegral<uint16_t>();
-                            info.dropped = fdp.consumeIntegral<uint16_t>();
-                            info.domain = fdp.consumeIntegral<uint32_t>();
-                            info.pid = fdp.consumeIntegral<uint32_t>();
-                            info.tv_sec = fdp.consumeIntegral<uint32_t>();
-                            info.tv_nsec = fdp.consumeIntegral<uint32_t>();
-                            info.mono_sec = fdp.consumeIntegral<uint32_t>();
-                            info.tag = fdp.consumeRandomLengthString(maxStatsTagLen);
-                            stats.Count(info);
-                            break;
-                        }
-                        case opStatsReset: { // Reset & Print
-                            if (fdp.consumeBool()) stats.Reset();
-                            stats.Print();
-                            break;
-                        }
-                        case opStatsGet: { // Getters
-                            stats.GetDomainTable();
-                            stats.GetPidTable();
-                            stats.GetBeginTs();
-                            stats.GetBeginMono();
-                            
-                            uint32_t lines[LevelNum];
-                            stats.GetTotalLines(lines);
-                            
-                            uint64_t lens[LevelNum];
-                            stats.GetTotalLens(lens);
-                            
-                            stats.IsEnable();
-                            stats.IsTagEnable();
-                            
-                            {
-                                auto lock = stats.GetLock();
-                            }
-                            break;
+        }
+
+        filter.blackPid = fdp.ConsumeBool();
+        filter.pidCount = fdp.ConsumeIntegralInRange<int>(0, MAX_PIDS);
+        for (int k = 0; k < filter.pidCount; ++k) {
+            filter.pids[k] = fdp.ConsumeIntegral<uint32_t>();
+        }
+
+        std::string regex = fdp.ConsumeRandomLengthString(MAX_REGEX_STR_LEN - 1);
+        if (strncpy_s(filter.regex, MAX_REGEX_STR_LEN, regex.c_str(), MAX_REGEX_STR_LEN - 1) != EOK) {
+            return;
+        }
+        
+        filter.Print();
+    }
+
+    void TestLogPersister(FuzzDataProvider& fdp)
+    {
+        constexpr uint32_t MIN_FILE_SIZE = 1024;
+        constexpr uint32_t MAX_FILE_SIZE = 1024 * 1024;
+        constexpr uint32_t MIN_FILE_NUM = 1;
+        constexpr uint32_t MAX_FILE_NUM = 10;
+        constexpr size_t PERSISTER_TAG_LEN = 10;
+        constexpr size_t MSG_EXTRA_BUFFER = 20;
+        constexpr int PERSISTER_HIBERNATE_MS = 10;
+
+        HiviewDFX::LogPersister::Clear();
+        bool isSupportSkipLog = fdp.ConsumeBool();
+        HiviewDFX::HilogBuffer hilogBuffer(isSupportSkipLog);
+        
+        std::shared_ptr<HiviewDFX::LogPersister> persister = HiviewDFX::LogPersister::CreateLogPersister(hilogBuffer);
+        if (persister) {
+            HiviewDFX::PersistRecoveryInfo info;
+            if (memset_s(&info, sizeof(info), 0, sizeof(info)) != EOK) {
+                return;
+            }
+            info.index = 0;
+            info.msg.compressAlg = 0;
+            std::string p = "fuzz_log";
+            if (strncpy_s(info.msg.filePath, FILE_PATH_MAX_LEN, p.c_str(), FILE_PATH_MAX_LEN - 1) != EOK) {
+                return;
+            }
+            info.msg.fileSize = fdp.ConsumeIntegralInRange<uint32_t>(MIN_FILE_SIZE, MAX_FILE_SIZE);
+            info.msg.fileNum = fdp.ConsumeIntegralInRange<uint32_t>(MIN_FILE_NUM, MAX_FILE_NUM);
+            info.msg.jobId = fdp.ConsumeIntegral<uint32_t>();
+            
+            persister->Init(info, false);
+            persister->Start();
+            
+            size_t totalLen = sizeof(HilogMsg) + PERSISTER_TAG_LEN + MSG_EXTRA_BUFFER;
+            std::vector<uint8_t> buf(totalLen);
+            HilogMsg* msg = reinterpret_cast<HilogMsg*>(buf.data());
+            msg->len = totalLen;
+            msg->tagLen = PERSISTER_TAG_LEN;
+            msg->level = 1;
+            msg->type = 1;
+            std::fill(buf.begin() + sizeof(HilogMsg), buf.end(), 'A');
+            buf[totalLen - 1] = 0;
+            bool isFull = false;
+            hilogBuffer.Insert(*msg, isFull);
+            
+            std::this_thread::sleep_for(std::chrono::milliseconds(PERSISTER_HIBERNATE_MS));
+            HiviewDFX::LogPersistQueryResult result;
+            persister->FillInfo(result);
+            persister->Stop();
+            persister->Deinit();
+        }
+    }
+
+    void TestLogPersisterRotator(FuzzDataProvider& fdp)
+    {
+        constexpr uint8_t MAX_PATH_LEN = 100;
+        constexpr uint32_t MAX_ROTATOR_FILES = 100;
+        constexpr size_t MAX_SUFFIX_LEN = 10;
+        constexpr int MAX_ROTATOR_OP_COUNT = 20;
+        constexpr uint8_t MAX_ROTATOR_OP_TYPE = 3;
+        constexpr size_t MAX_ROTATOR_DATA_LEN = 1024;
+        constexpr uint8_t OP_INIT = 0;
+        constexpr uint8_t OP_INPUT = 1;
+        constexpr uint8_t OP_FINISH = 2;
+        constexpr uint8_t OP_SET_INDEX = 3;
+
+        uint8_t length = fdp.ConsumeIntegralInRange<uint8_t>(1, MAX_PATH_LEN);
+        std::string logsPath = fdp.ConsumeRandomLengthString(length);
+        uint32_t id = fdp.ConsumeIntegral<uint32_t>();
+        uint32_t maxFiles = fdp.ConsumeIntegralInRange<uint32_t>(1, MAX_ROTATOR_FILES);
+        std::string suffix = fdp.ConsumeRandomLengthString(MAX_SUFFIX_LEN);
+        
+        HiviewDFX::LogPersisterRotator rotator(logsPath, id, maxFiles, suffix);
+        
+        int opCount = fdp.ConsumeIntegralInRange<int>(0, MAX_ROTATOR_OP_COUNT);
+        for (int i = 0; i < opCount; ++i) {
+            uint8_t op = fdp.ConsumeIntegralInRange<uint8_t>(0, MAX_ROTATOR_OP_TYPE);
+            switch (op) {
+                case OP_INIT: {
+                    HiviewDFX::PersistRecoveryInfo info;
+                    if (memset_s(&info, sizeof(info), 0, sizeof(info)) != EOK) {
+                        continue;
+                    }
+                    info.index = fdp.ConsumeIntegral<uint32_t>();
+                    info.msg.compressAlg = fdp.ConsumeIntegral<uint16_t>();
+                    std::string p = fdp.ConsumeRandomLengthString(FILE_PATH_MAX_LEN - 1);
+                    if (strncpy_s(info.msg.filePath, FILE_PATH_MAX_LEN, p.c_str(), FILE_PATH_MAX_LEN - 1) != EOK) {
+                        continue;
+                    }
+                    info.msg.fileSize = fdp.ConsumeIntegral<uint32_t>();
+                    info.msg.fileNum = fdp.ConsumeIntegral<uint32_t>();
+                    info.msg.jobId = fdp.ConsumeIntegral<uint32_t>();
+                    
+                    // Fill LogFilter
+                    HiviewDFX::LogFilter& filter = info.msg.filter;
+                    filter.types = fdp.ConsumeIntegral<uint16_t>();
+                    filter.levels = fdp.ConsumeIntegral<uint16_t>();
+                    filter.blackDomain = fdp.ConsumeBool();
+                    filter.domainCount = fdp.ConsumeIntegralInRange<uint8_t>(0, MAX_DOMAINS);
+                    for (int k = 0; k < filter.domainCount; ++k) {
+                        filter.domains[k] = fdp.ConsumeIntegral<uint32_t>();
+                    }
+                    
+                    filter.blackTag = fdp.ConsumeBool();
+                    filter.tagCount = fdp.ConsumeIntegralInRange<uint8_t>(0, MAX_TAGS);
+                    for (int k = 0; k < filter.tagCount; ++k) {
+                        std::string t = fdp.ConsumeRandomLengthString(MAX_TAG_LEN - 1);
+                        if (strncpy_s(filter.tags[k], MAX_TAG_LEN, t.c_str(), MAX_TAG_LEN - 1) != EOK) {
+                            continue;
                         }
                     }
-                }
-                break;
-            }
 
+                    filter.blackPid = fdp.ConsumeBool();
+                    filter.pidCount = fdp.ConsumeIntegralInRange<int>(0, MAX_PIDS);
+                    for (int k = 0; k < filter.pidCount; ++k) {
+                        filter.pids[k] = fdp.ConsumeIntegral<uint32_t>();
+                    }
+                    
+                    rotator.Init(info, fdp.ConsumeBool());
+                    break;
+                }
+                case OP_INPUT: {
+                    std::string data = fdp.ConsumeRandomLengthString(MAX_ROTATOR_DATA_LEN);
+                    rotator.Input(data.c_str(), data.length());
+                    break;
+                }
+                case OP_FINISH: {
+                    rotator.FinishInput();
+                    break;
+                }
+                case OP_SET_INDEX: {
+                     rotator.SetFileIndex(fdp.ConsumeIntegral<uint32_t>(), fdp.ConsumeBool());
+                     break;
+                }
+            }
+        }
+    }
+
+    void TestLogKmsg(FuzzDataProvider& fdp)
+    {
+        constexpr int MAX_KMSG_OP_COUNT = 10;
+        constexpr uint8_t MAX_KMSG_OP_TYPE = 2;
+        constexpr uint8_t OP_START_STOP = 0;
+        constexpr uint8_t OP_READ_KMSG = 1;
+
+        static HiviewDFX::HilogBuffer* sharedBuffer = nullptr;
+        if (!sharedBuffer) {
+            sharedBuffer = new HiviewDFX::HilogBuffer(false);
+            sharedBuffer->InitBuffHead();
+            sharedBuffer->InitBuffLen();
+        }
+        
+        HiviewDFX::LogKmsg& logKmsg = HiviewDFX::LogKmsg::GetInstance(*sharedBuffer);
+        
+        int opCount = fdp.ConsumeIntegralInRange<int>(0, MAX_KMSG_OP_COUNT);
+        for (int i = 0; i < opCount; ++i) {
+            uint8_t op = fdp.ConsumeIntegralInRange<uint8_t>(0, MAX_KMSG_OP_TYPE);
+            switch (op) {
+                case OP_START_STOP: {
+                     logKmsg.Start();
+                     logKmsg.Stop();
+                     break;
+                }
+                case OP_READ_KMSG: {
+                     HiviewDFX::KmsgParser parser;
+                     logKmsg.LinuxReadOneKmsg(parser);
+                     break;
+                }
+                default:
+                     break;
+            }
+        }
+    }
+
+    void TestKmsgParser(FuzzDataProvider& fdp)
+    {
+        std::vector<char> kmsgBuffer = fdp.ConsumeRemainingBytesAsVector<char>();
+        if (kmsgBuffer.empty()) {
+            std::string dummy = "<6>[    0.000000] Test kernel log message";
+            kmsgBuffer.assign(dummy.begin(), dummy.end());
+        }
+        HiviewDFX::KmsgParser::ParseKmsg(kmsgBuffer);
+    }
+
+    void TestLogCompress(FuzzDataProvider& fdp)
+    {
+        constexpr size_t MAX_COMPRESS_TYPE_LEN = 20;
+
+        uint16_t typeVal = fdp.ConsumeIntegral<uint16_t>();
+        HiviewDFX::LogCompress::CompressType2Str(typeVal);
+        
+        std::string typeStr = fdp.ConsumeRandomLengthString(MAX_COMPRESS_TYPE_LEN);
+        HiviewDFX::LogCompress::Str2CompressType(typeStr);
+
+        HiviewDFX::LogPersisterBuffer inBuf;
+        if (memset_s(inBuf.content, sizeof(inBuf.content), 0, sizeof(inBuf.content)) != EOK) {
+             return;
+        }
+        
+        size_t maxLen = MAX_PERSISTER_BUFFER_SIZE;
+        std::string rawData = fdp.ConsumeBytesAsString(maxLen);
+        
+        if (rawData.length() > 0) {
+            size_t copyLen = std::min((size_t)MAX_PERSISTER_BUFFER_SIZE, rawData.length());
+            if (memcpy_s(inBuf.content, MAX_PERSISTER_BUFFER_SIZE, rawData.data(), copyLen) != EOK) {
+                return;
+            }
+            inBuf.offset = static_cast<uint32_t>(copyLen);
+        } else {
+            inBuf.offset = 0;
+        }
+
+        HiviewDFX::LogPersisterBuffer outBuf;
+        
+        HiviewDFX::NoneCompress noneCompress;
+        noneCompress.Compress(inBuf, outBuf);
+        
+        HiviewDFX::ZlibCompress zlibCompress;
+        zlibCompress.Compress(inBuf, outBuf);
+        
+        HiviewDFX::ZstdCompress zstdCompress;
+        zstdCompress.Compress(inBuf, outBuf);
+    }
+    
+    void TestLogDomains(FuzzDataProvider& fdp)
+    {
+        uint16_t type = fdp.ConsumeIntegral<uint16_t>();
+        uint32_t domain = fdp.ConsumeIntegral<uint32_t>();
+        HiviewDFX::IsValidDomain((LogType)type, domain);
+    }
+
+    void TestLogStats(FuzzDataProvider& fdp)
+    {
+        constexpr int MAX_STATS_OP_COUNT = 20;
+        constexpr uint8_t MAX_STATS_OP_TYPE = 3;
+        constexpr size_t MAX_STATS_TAG_LEN = 16;
+        constexpr uint8_t OP_STATS_COUNT = 0;
+        constexpr uint8_t OP_STATS_RESET = 1;
+        constexpr uint8_t OP_STATS_GET = 2;
+
+        HiviewDFX::LogStats stats;
+        
+        int opCount = fdp.ConsumeIntegralInRange<int>(0, MAX_STATS_OP_COUNT);
+        for (int i = 0; i < opCount; ++i) {
+            uint8_t op = fdp.ConsumeIntegralInRange<uint8_t>(0, MAX_STATS_OP_TYPE);
+            switch (op) {
+                case OP_STATS_COUNT: {
+                    HiviewDFX::StatsInfo info;
+                    info.level = fdp.ConsumeIntegral<uint16_t>();
+                    info.type = fdp.ConsumeIntegral<uint16_t>();
+                    info.len = fdp.ConsumeIntegral<uint16_t>();
+                    info.dropped = fdp.ConsumeIntegral<uint16_t>();
+                    info.domain = fdp.ConsumeIntegral<uint32_t>();
+                    info.pid = fdp.ConsumeIntegral<uint32_t>();
+                    info.tv_sec = fdp.ConsumeIntegral<uint32_t>();
+                    info.tv_nsec = fdp.ConsumeIntegral<uint32_t>();
+                    info.mono_sec = fdp.ConsumeIntegral<uint32_t>();
+                    info.tag = fdp.ConsumeRandomLengthString(MAX_STATS_TAG_LEN);
+                    stats.Count(info);
+                    break;
+                }
+                case OP_STATS_RESET: {
+                    if (fdp.ConsumeBool()) {
+                        stats.Reset();
+                    }
+                    stats.Print();
+                    break;
+                }
+                case OP_STATS_GET: {
+                    stats.GetDomainTable();
+                    stats.GetPidTable();
+                    stats.GetBeginTs();
+                    stats.GetBeginMono();
+                    
+                    uint32_t lines[LevelNum];
+                    stats.GetTotalLines(lines);
+                    
+                    uint64_t lens[LevelNum];
+                    stats.GetTotalLens(lens);
+                    
+                    stats.IsEnable();
+                    stats.IsTagEnable();
+                    
+                    {
+                        auto lock = stats.GetLock();
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    bool DoTestHilogdApi(FuzzDataProvider& fdp)
+    {
+        uint8_t apiChoice = fdp.ConsumeIntegralInRange<uint8_t>(MIN_API_CHOICE, MAX_API_CHOICE);
+        switch (apiChoice) {
+            case TEST_HILOG_BUFFER:
+                TestHilogBuffer(fdp);
+                break;
+            case TEST_CMD_EXECUTOR:
+                TestCmdExecutor(fdp);
+                break;
+            case TEST_LOG_COLLECTOR:
+                TestLogCollector(fdp);
+                break;
+            case TEST_SERVICE_CONTROLLER:
+                TestServiceController(fdp);
+                break;
+            case TEST_LOG_FILTER:
+                TestLogFilter(fdp);
+                break;
+            case TEST_LOG_PERSISTER:
+                TestLogPersister(fdp);
+                break;
+            case TEST_LOG_PERSISTER_ROTATOR:
+                TestLogPersisterRotator(fdp);
+                break;
+            case TEST_LOG_KMSG:
+                TestLogKmsg(fdp);
+                break;
+            case TEST_KMSG_PARSER:
+                TestKmsgParser(fdp);
+                break;
+            case TEST_LOG_COMPRESS:
+                TestLogCompress(fdp);
+                break;
+            case TEST_LOG_DOMAINS:
+                TestLogDomains(fdp);
+                break;
+            case TEST_LOG_STATS:
+                TestLogStats(fdp);
+                break;
             default:
                 break;
         }
