@@ -20,8 +20,10 @@ limitations under the License.
 #include <string>
 
 namespace OHOS {
-    static const unsigned int DOMAIN = 0xD002D01;
-    static const char* TAG = "HilogPrintFuzz";
+    static constexpr unsigned int DOMAIN = 0xD002D01;
+    static constexpr const char* TAG = "HilogPrintFuzz";
+    static constexpr int TEST_INT_ARG = 123;
+    static constexpr const char* TEST_STR_ARG = "test_arg";
 
     void DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     {
@@ -39,10 +41,10 @@ namespace OHOS {
         // 1. Cover Core C API with all levels
         LogLevel levels[] = {LOG_DEBUG, LOG_INFO, LOG_WARN, LOG_ERROR, LOG_FATAL};
         for (auto level : levels) {
-             // Test with purely random string
+            // Test with purely random string
             (void)HiLogPrint(LOG_CORE, level, DOMAIN, TAG, "%s", fuzzString.c_str());
             // Test with mixed format string to trigger parsing logic
-            (void)HiLogPrint(LOG_CORE, level, DOMAIN, TAG, mixedFuzzString.c_str(), "test_arg", 123, doubleArg);
+            (void)HiLogPrint(LOG_CORE, level, DOMAIN, TAG, mixedFuzzString.c_str(), TEST_STR_ARG, TEST_INT_ARG, doubleArg);
         }
 
         // 2. Cover C++ Wrappers
@@ -50,11 +52,11 @@ namespace OHOS {
         
         // Similarly, use mixed string to ensure args parsing is hit
         const char* fmt = mixedFuzzString.c_str();
-        (void)HiviewDFX::HiLog::Debug(label, fmt, "test_arg", 123, doubleArg);
-        (void)HiviewDFX::HiLog::Info(label, fmt, "test_arg", 123, doubleArg);
-        (void)HiviewDFX::HiLog::Warn(label, fmt, "test_arg", 123, doubleArg);
-        (void)HiviewDFX::HiLog::Error(label, fmt, "test_arg", 123, doubleArg);
-        (void)HiviewDFX::HiLog::Fatal(label, fmt, "test_arg", 123, doubleArg);
+        (void)HiviewDFX::HiLog::Debug(label, fmt, TEST_STR_ARG, TEST_INT_ARG, doubleArg);
+        (void)HiviewDFX::HiLog::Info(label, fmt, TEST_STR_ARG, TEST_INT_ARG, doubleArg);
+        (void)HiviewDFX::HiLog::Warn(label, fmt, TEST_STR_ARG, TEST_INT_ARG, doubleArg);
+        (void)HiviewDFX::HiLog::Error(label, fmt, TEST_STR_ARG, TEST_INT_ARG, doubleArg);
+        (void)HiviewDFX::HiLog::Fatal(label, fmt, TEST_STR_ARG, TEST_INT_ARG, doubleArg);
 
         // 3. Test App type logs separately (LOG_APP) as they might have different flow
         (void)HiLogPrint(LOG_APP, LOG_INFO, DOMAIN, TAG, "%s", fmt);

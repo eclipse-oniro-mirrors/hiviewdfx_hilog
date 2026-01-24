@@ -1,6 +1,6 @@
 /*
 
-Copyright (c) 2026 Huawei Device Co., Ltd.
+Copyright (c) 2026 OpenHarmony Device Co., Ltd.
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
 You may obtain a copy of the License at
@@ -39,7 +39,6 @@ namespace OHOS {
         if (memcpy_s(&time, sizeof(int64_t), data + offset, sizeof(int64_t)) != EOK) {
             return;
         }
-        memcpy(&time, data + offset, sizeof(int64_t));
 
         // Call the target function
         (void)HiLogRecordSnapshot(lines, time);
