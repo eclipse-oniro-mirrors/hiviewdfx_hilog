@@ -23,6 +23,7 @@ ohos_fuzztest("HilogprintFuzzTest") {
   
   include_dirs = [
     "//base/hiviewdfx/hilog/interfaces/native/innerkits/include",
+    "//base/hiviewdfx/hilog/frameworks/libhilog/include",
   ]
   
   cflags = [
