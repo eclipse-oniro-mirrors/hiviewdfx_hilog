@@ -44,7 +44,7 @@ namespace OHOS {
             // Test with purely random string
             (void)HiLogPrint(LOG_CORE, level, DOMAIN, TAG, "%s", fuzzString.c_str());
             // Test with mixed format string to trigger parsing logic
-            (void)HiLogPrint(LOG_CORE, level, DOMAIN, TAG, mixedFuzzString.c_str(), 
+            (void)HiLogPrint(LOG_CORE, level, DOMAIN, TAG, mixedFuzzString.c_str(),
                 TEST_STR_ARG, TEST_INT_ARG, doubleArg);
         }
 
