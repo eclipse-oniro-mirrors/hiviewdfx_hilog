@@ -420,8 +420,8 @@ namespace OHOS {
         
         std::atomic<bool> stopLoop = false;
         std::thread serverThread(
-            [&serviceController,&stopLoop,&cmdList](){
-                serviceController.CommunicationLoop(stopLoop,cmdList);
+            [&serviceController, &stopLoop, &cmdList]() {
+                serviceController.CommunicationLoop(stopLoop, cmdList);
             }
         );
         
@@ -692,7 +692,6 @@ namespace OHOS {
         
         size_t maxLen = MAX_PERSISTER_BUFFER_SIZE;
         std::string rawData = fdp.ConsumeBytesAsString(maxLen);
-        
         if (rawData.length() > 0) {
             size_t copyLen = std::min((size_t)MAX_PERSISTER_BUFFER_SIZE, rawData.length());
             if (memcpy_s(inBuf.content, MAX_PERSISTER_BUFFER_SIZE, rawData.data(), copyLen) != EOK) {
