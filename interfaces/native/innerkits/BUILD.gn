@@ -46,7 +46,7 @@ if (is_mingw || is_mac || is_linux || is_ohos) {
       output_extension = "so"
       version_script = "libhilog.map"
       innerapi_tags = [
-        "chipsetsdk",
+        "llndk",
         "platformsdk",
         "sasdk",
       ]
@@ -101,7 +101,7 @@ template("libhilog") {
 
       if (platform == "ohos") {
         innerapi_tags = [
-          "chipsetsdk",
+          "llndk",
           "platformsdk",
           "sasdk",
         ]
@@ -167,6 +167,12 @@ ohos_static_library("libhilog_base_for_musl") {
 }
 
 ohos_static_library("libhilog_base") {
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
   public_configs = [ ":libhilog_base_pub_cfg" ]
 
   include_dirs = [

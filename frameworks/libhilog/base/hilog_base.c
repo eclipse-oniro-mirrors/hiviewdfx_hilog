@@ -18,6 +18,7 @@
 #include <vsnprintf_s_p.h>
 
 #include <errno.h>
+#include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
@@ -26,6 +27,8 @@
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/syscall.h>
+#include <sys/types.h>
 
 #define LOG_LEN 3
 #define ERROR_FD 2
@@ -38,9 +41,27 @@ static const int CAS_INVALID_PARAM = -2;
 static const int CAS_SUCCESS = 0;
 static const int INVALID_RESULT = -1;
 static atomic_int g_socketFd = INVALID_FD;
- 
-static void CleanSocket(void) __attribute__((destructor));
- 
+
+static void CloseSocket(void)
+{
+    int socketFd = atomic_load(&g_socketFd);
+    if (socketFd >= 0) {
+        close(socketFd);
+        atomic_store(&g_socketFd, INVALID_FD);
+    }
+}
+
+__attribute__((constructor)) static void CleanSocketInit(void)
+{
+    pthread_atfork(NULL, NULL, CloseSocket);
+}
+
+
+__attribute__((destructor)) static void CleanSocket(void)
+{
+    CloseSocket();
+}
+
 static int GenerateSocketFd(void)
 {
     int socketFd = TEMP_FAILURE_RETRY(socket(AF_UNIX, SOCKET_TYPE, 0));
@@ -113,15 +134,6 @@ static int SendMessage(HilogMsg *header, const char *tag, uint16_t tagLen, const
     return ret;
 }
 
-static void CleanSocket(void)
-{
-    int socketFd = atomic_load(&g_socketFd);
-    if (socketFd >= 0) {
-        close(socketFd);
-        atomic_store(&g_socketFd, INVALID_FD);
-    }
-}
-
 void HiLogRecordSnapshot(int lines, int64_t time)
 {
     return;
@@ -142,7 +154,11 @@ int HiLogBasePrintArgs(
 #ifndef __RECV_MSG_WITH_UCRED_
     header.pid = getprocpid();
 #endif
+#if defined(__OHOS__)
     header.tid = (uint32_t)(gettid());
+#else
+    header.tid = (uint32_t)(syscall(SYS_gettid));
+#endif
     header.domain = domain;
 
     return SendMessage(&header, tag, tagLen + 1, buf, logLen + 1);

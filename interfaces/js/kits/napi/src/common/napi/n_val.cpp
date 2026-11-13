@@ -282,6 +282,13 @@ NVal NVal::CreateNull(napi_env env)
     return {env, res};
 }
 
+NVal NVal::CreateInt32(napi_env env, int32_t val)
+{
+    napi_value res = nullptr;
+    napi_create_int32(env, val, &res);
+    return {env, res};
+}
+
 NVal NVal::CreateInt64(napi_env env, int64_t val)
 {
     napi_value res = nullptr;
@@ -340,7 +347,7 @@ napi_property_descriptor NVal::DeclareNapiStaticProperty(const char *name, napi_
 
 napi_property_descriptor NVal::DeclareNapiFunction(const char *name, napi_callback func)
 {
-    return {(name), nullptr, (func), nullptr, nullptr, nullptr, napi_default, nullptr};
+    return {(name), nullptr, (func), nullptr, nullptr, nullptr, napi_writable, nullptr};
 }
 
 napi_property_descriptor NVal::DeclareNapiStaticFunction(const char *name, napi_callback func)

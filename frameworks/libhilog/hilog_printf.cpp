@@ -12,6 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
 #include <cerrno>
 #include <cstdarg>
 #include <cstdio>
@@ -23,6 +24,7 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <sstream>
 
 #ifdef __LINUX__
 #include <atomic>
@@ -44,13 +46,18 @@
 #include "hilog_common.h"
 #include "vsnprintf_s_p.h"
 #include "log_utils.h"
+#include "log_print.h"
+#ifdef __OHOS__
+#include "page_switch_log.h"
+#endif
 
 #if not (defined( __WINDOWS__ ) || defined( __MAC__ ) || defined( __LINUX__ ))
 #include "properties.h"
 #include "hilog_input_socket_client.h"
-#else
-#include "log_print.h"
 #endif
+
+#define LOG_FILE_SIZE 4096
+#define OUTPUT_DIR_SIZE 128
 
 using namespace std;
 using namespace OHOS::HiviewDFX;
@@ -61,6 +68,12 @@ static int g_preferStrategy = UNSET_LOGLEVEL;
 static atomic_int g_hiLogGetIdCallCount = 0;
 // protected by static lock guard
 static char g_hiLogLastFatalMessage[MAX_LOG_LEN] = { 0 }; // MAX_lOG_LEN : 1024
+#ifdef __OHOS__
+static OutputType g_sandboxStatus = OutputType::SANDBOXLOG_DEFAULT;
+static std::vector<int> g_sandboxDomains;
+static bool g_sandboxIsExclude = false;
+static std::mutex g_sandboxMutex;
+#endif
 
 HILOG_PUBLIC_API
 extern "C" const char* GetLastFatalMessage()
@@ -107,6 +120,28 @@ void HiLogSetAppLogLevel(LogLevel level, PreferStrategy prefer)
     g_preferStrategy = prefer;
 }
 
+int HilogGetSocketFd(void)
+{
+#if not (defined( __WINDOWS__ ) || defined( __MAC__ ) || defined( __LINUX__ ))
+    return GetHilogSocketFd();
+#else
+    return -1;
+#endif
+}
+
+void HilogCloseSocketFd(void)
+{
+#if not (defined( __WINDOWS__ ) || defined( __MAC__ ) || defined( __LINUX__ ))
+    CloseHilogSocketFd();
+#endif
+}
+
+static bool IsAppDomain(unsigned int domain)
+{
+    // domain within the range of [DOMAIN_APP_MIN, DOMAIN_APP_MAX] is a js log
+    return (domain >= DOMAIN_APP_MIN) && (domain <= DOMAIN_APP_MAX);
+}
+
 static uint16_t GetFinalLevel(unsigned int domain, const std::string& tag)
 {
     // Priority: TagLevel > DomainLevel > GlobalLevel
@@ -128,13 +163,10 @@ static uint16_t GetFinalLevel(unsigned int domain, const std::string& tag)
     if (persistDomainLevel != LOG_LEVEL_MIN) {
         return persistDomainLevel;
     }
-    // domain within the range of [DOMAIN_APP_MIN, DOMAIN_APP_MAX] is a js log,
+
     // if this js log comes from debuggable hap, set the default level.
-    if ((domain >= DOMAIN_APP_MIN) && (domain <= DOMAIN_APP_MAX)) {
-        static bool isDebuggableHap = IsDebuggableHap();
-        if (isDebuggableHap) {
-            return LOG_LEVEL_MIN;
-        }
+    if (IsAppDomain(domain) && IsDebuggableHap()) {
+        return LOG_LEVEL_MIN;
     }
     return GetGlobalLogLevel();
 #else
@@ -164,7 +196,7 @@ static int HiLogFlowCtrlProcess(int len, const struct timespec &ts)
         atomic_store(&gSumLen, len);
         return dropped;
     } else {
-        uint32_t sumLen = (uint32_t)atomic_load(&gSumLen);
+        uint32_t sumLen = static_cast<uint32_t>(atomic_load(&gSumLen));
         if (sumLen > processQuota) { /* over quota, -1 means don't print */
             atomic_fetch_add_explicit(&gDropped, 1, memory_order_relaxed);
             return -1;
@@ -181,8 +213,7 @@ static bool IsNeedProcFlowCtr(const LogType type)
         return false;
     }
     //debuggable hap don't perform process flow control
-    static bool isDebuggableHap = IsDebuggableHap();
-    if (IsProcessSwitchOn() && !isDebuggableHap) {
+    if (IsProcessSwitchOn() && !IsDebuggableHap()) {
         return true;
     }
     return false;
@@ -264,13 +295,123 @@ int HiLogPrintComm(const LogLevel level, const unsigned int domain, const char *
     return ret;
 }
 
-int HiLogPrintArgs(const LogType type, const LogLevel level, const unsigned int domain, const char *tag,
+static int PrintTraceId(char *buf, size_t bufSize)
+{
+    if (g_registerFunc == nullptr) {
+        return 0;
+    }
+    uint64_t chainId = 0;
+    uint32_t flag = 0;
+    uint64_t spanId = 0;
+    uint64_t parentSpanId = 0;
+    int ret = -1;  /* default value -1: invalid trace id */
+    int traceBufLen = 0;
+    atomic_fetch_add_explicit(&g_hiLogGetIdCallCount, 1, memory_order_relaxed);
+    RegisterFunc func = g_registerFunc;
+    if (func != nullptr) {
+        ret = func(&chainId, &flag, &spanId, &parentSpanId);
+    }
+    atomic_fetch_sub_explicit(&g_hiLogGetIdCallCount, 1, memory_order_relaxed);
+    if (ret == 0) {  /* 0: trace id with span id */
+        traceBufLen = snprintf_s(buf, bufSize, bufSize - 1, "[%llx, %llx, %llx] ",
+            static_cast<unsigned long long>(chainId), static_cast<unsigned long long>(spanId),
+            static_cast<unsigned long long>(parentSpanId));
+    } else if (ret != -1) {  /* trace id without span id, -1: invalid trace id */
+        traceBufLen = snprintf_s(buf, bufSize, bufSize - 1, "[%llx] ",
+            static_cast<unsigned long long>(chainId));
+    }
+    return (traceBufLen > 0) ? traceBufLen : 0;
+}
+#ifdef __OHOS__
+static bool IsPrivateSandboxEnable()
+{
+    return g_sandboxStatus == OutputType::PRIVATE_SANDBOX_ONLY ||
+        g_sandboxStatus == OutputType::PRIVATE_SANDBOX_WITH_CONSOLE;
+}
+static bool IsShareSandboxEnable()
+{
+    return g_sandboxStatus == OutputType::SHARE_SANDBOX_ONLY ||
+        g_sandboxStatus == OutputType::SHARE_SANDBOX_WITH_CONSOLE;
+}
+static bool IsSandboxValidDomain(int domain)
+{
+    std::lock_guard<std::mutex> lock(g_sandboxMutex);
+    if (g_sandboxDomains.empty()) {
+        return true;
+    }
+    bool contained = std::find(g_sandboxDomains.begin(), g_sandboxDomains.end(), domain) != g_sandboxDomains.end();
+    return g_sandboxIsExclude ? !contained : contained;
+}
+
+static void HiLogPrintSandboxLog(const LogType type, const LogLevel level, const unsigned int domain, const char* tag,
+    const char* fmt, va_list ap)
+{
+    if (g_sandboxStatus == OutputType::SANDBOXLOG_DEFAULT && IsSandboxValidDomain(domain)) {
+        return;
+    }
+    char buf[MAX_LOG_LEN] = {0};
+    char *logBuf = buf;
+    int traceBufLen = PrintTraceId(logBuf, MAX_LOG_LEN);
+    logBuf += traceBufLen;
+    va_list apCopy;
+    va_copy(apCopy, ap);
+    vsnprintfp_s(logBuf, MAX_LOG_LEN - traceBufLen, MAX_LOG_LEN - traceBufLen - 1, HiLogIsPrivacyOn(), fmt, apCopy);
+    va_end(apCopy);
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    LogContent content = {
+        .level = level,
+        .type = type,
+        .pid = static_cast<uint32_t>(getpid()),
+        .tid = static_cast<uint32_t>(gettid()),
+        .domain = domain,
+        .tv_sec = ts.tv_sec,
+        .tv_nsec = ts.tv_nsec,
+        .mono_sec = ts.tv_sec,
+        .tag = tag,
+        .log = buf,
+    };
+    LogFormat format = {
+        .colorful = false,
+        .timeFormat = FormatTime::TIME,
+        .timeAccuFormat = FormatTimeAccu::MSEC,
+        .year = false,
+        .zone = false,
+    };
+    std::ostringstream oss;
+    LogPrintWithFormat(content, format, oss);
+    std::string fmtLog = oss.str();
+    if (IsPrivateSandboxEnable()) {
+        WritePrivateSandboxStr(fmtLog);
+    } else if (IsShareSandboxEnable()) {
+        WriteShareSandboxStr(fmtLog);
+    }
+}
+#endif
+
+int HiLogPrintVerify(const LogType type, const LogLevel level, const unsigned int domain, const char *tag,
     const char *fmt, va_list ap)
 {
     if ((type != LOG_APP) && ((domain < DOMAIN_OS_MIN) || (domain > DOMAIN_OS_MAX))) {
         return -1;
     }
     if (!HiLogIsLoggable(domain, tag, level)) {
+        return -1;
+    }
+#ifdef __OHOS__
+    HiLogPrintSandboxLog(type, level, domain, tag, fmt, ap);
+    if ((type == LOG_APP) &&
+        (g_sandboxStatus == OutputType::PRIVATE_SANDBOX_ONLY || g_sandboxStatus == OutputType::SHARE_SANDBOX_ONLY)) {
+        return -1;
+    }
+#endif
+    return 1;
+}
+
+int HiLogPrintArgs(const LogType type, const LogLevel level, const unsigned int domain, const char *tag,
+    const char *fmt, va_list ap)
+{
+    if (HiLogPrintVerify(type, level, domain, tag, fmt, ap) < 0) {
         return -1;
     }
     if (type == LOG_KMSG) {
@@ -294,34 +435,8 @@ int HiLogPrintArgs(const LogType type, const LogLevel level, const unsigned int 
 
     char buf[MAX_LOG_LEN] = {0};
     char *logBuf = buf;
-    int traceBufLen = 0;
-    int ret;
-    /* print traceid */
-    if (g_registerFunc != nullptr) {
-        uint64_t chainId = 0;
-        uint32_t flag = 0;
-        uint64_t spanId = 0;
-        uint64_t parentSpanId = 0;
-        ret = -1;  /* default value -1: invalid trace id */
-        atomic_fetch_add_explicit(&g_hiLogGetIdCallCount, 1, memory_order_relaxed);
-        RegisterFunc func = g_registerFunc;
-        if (func != nullptr) {
-            ret = func(&chainId, &flag, &spanId, &parentSpanId);
-        }
-        atomic_fetch_sub_explicit(&g_hiLogGetIdCallCount, 1, memory_order_relaxed);
-        if (ret == 0) {  /* 0: trace id with span id */
-            traceBufLen = snprintf_s(logBuf, MAX_LOG_LEN, MAX_LOG_LEN - 1, "[%llx, %llx, %llx] ",
-                (unsigned long long)chainId, (unsigned long long)spanId, (unsigned long long)parentSpanId);
-        } else if (ret != -1) {  /* trace id without span id, -1: invalid trace id */
-            traceBufLen = snprintf_s(logBuf, MAX_LOG_LEN, MAX_LOG_LEN - 1, "[%llx] ",
-                (unsigned long long)chainId);
-        }
-        if (traceBufLen > 0) {
-            logBuf += traceBufLen;
-        } else {
-            traceBufLen = 0;
-        }
-    }
+    int traceBufLen = PrintTraceId(logBuf, MAX_LOG_LEN);
+    logBuf += traceBufLen;
 
 /* format log string */
 #ifdef __clang__
@@ -380,7 +495,7 @@ int HiLogPrintArgs(const LogType type, const LogLevel level, const unsigned int 
 #if not (defined( __WINDOWS__ ) || defined( __MAC__ ) || defined( __LINUX__ ))
     /* flow control */
     if (!IsDebugOn() && IsNeedProcFlowCtr(type)) {
-        ret = HiLogFlowCtrlProcess(tagLen + logLen - traceBufLen, ts_mono);
+        int ret = HiLogFlowCtrlProcess(tagLen + logLen - traceBufLen, ts_mono);
         if (ret < 0) {
             return ret;
         } else if (ret > 0) {
@@ -402,6 +517,7 @@ int HiLogPrintArgs(const LogType type, const LogLevel level, const unsigned int 
 #endif
 }
 
+
 int HiLogPrint(LogType type, LogLevel level, unsigned int domain, const char *tag, const char *fmt, ...)
 {
     int ret;
@@ -410,11 +526,6 @@ int HiLogPrint(LogType type, LogLevel level, unsigned int domain, const char *ta
     ret = HiLogPrintArgs(type, level, domain, tag, fmt, ap);
     va_end(ap);
     return ret;
-}
-
-static bool IsAppDomain(const unsigned int domain)
-{
-    return ((domain >= DOMAIN_APP_MIN) && (domain <= DOMAIN_APP_MAX));
 }
 
 bool HiLogIsLoggable(unsigned int domain, const char *tag, LogLevel level)
@@ -434,3 +545,153 @@ bool HiLogIsLoggable(unsigned int domain, const char *tag, LogLevel level)
     }
     return true;
 }
+
+#ifdef __OHOS__
+namespace OHOS {
+namespace HiviewDFX {
+static bool InnerFlushAppLog()
+{
+    if (IsPrivateSandboxEnable()) {
+        return FlushPrivateSandboxLog();
+    } else if (IsShareSandboxEnable()) {
+        return FlushShareSandboxLog();
+    }
+    return false;
+}
+static bool InnerCleanAppLog()
+{
+    if (IsPrivateSandboxEnable()) {
+        return CleanPrivateSandboxLog();
+    } else if (IsShareSandboxEnable()) {
+        return CleanShareSandboxLog();
+    }
+    return false;
+}
+static std::vector<std::string> InnerGetAppLogFile(int seconds)
+{
+    if (IsPrivateSandboxEnable()) {
+        return GetPrivateSandboxLogFile(seconds);
+    } else if (IsShareSandboxEnable()) {
+        return GetShareSandboxLogFile(seconds);
+    }
+    return std::vector<std::string>();
+}
+static OutputType InnerSetOutputType(OutputType type)
+{
+    std::lock_guard<std::mutex> lock(g_sandboxMutex);
+    if (type < OutputType::SANDBOXLOG_DEFAULT || type > OutputType::SHARE_SANDBOX_WITH_CONSOLE) {
+        return g_sandboxStatus;
+    }
+    g_sandboxDomains.clear();
+    OutputType temp = g_sandboxStatus;
+    g_sandboxStatus = type;
+    if (type == OutputType::PRIVATE_SANDBOX_ONLY ||
+        type == OutputType::PRIVATE_SANDBOX_WITH_CONSOLE) {
+        SetPrivateSandboxStatus(true);
+        SetPublicSandboxStatus(false);
+    } else if (type == OutputType::SHARE_SANDBOX_ONLY ||
+        type == OutputType::SHARE_SANDBOX_WITH_CONSOLE) {
+        SetPublicSandboxStatus(true);
+        SetPrivateSandboxStatus(false);
+    } else {
+        SetPrivateSandboxStatus(false);
+        SetPublicSandboxStatus(false);
+    }
+    return temp;
+}
+static OutputType InnerSetOutputTypeByDomainId(OutputType type, std::vector<int>& domains, bool isExclude)
+{
+    std::lock_guard<std::mutex> lock(g_sandboxMutex);
+    if (type < OutputType::SANDBOXLOG_DEFAULT || type > OutputType::SHARE_SANDBOX_WITH_CONSOLE) {
+        return g_sandboxStatus;
+    }
+    OutputType temp = g_sandboxStatus;
+    g_sandboxStatus = type;
+    g_sandboxDomains = domains;
+    g_sandboxIsExclude = isExclude;
+    if (type == OutputType::PRIVATE_SANDBOX_ONLY ||
+        type == OutputType::PRIVATE_SANDBOX_WITH_CONSOLE) {
+        SetPrivateSandboxStatus(true);
+        SetPublicSandboxStatus(false);
+    } else if (type == OutputType::SHARE_SANDBOX_ONLY ||
+        type == OutputType::SHARE_SANDBOX_WITH_CONSOLE) {
+        SetPublicSandboxStatus(true);
+        SetPrivateSandboxStatus(false);
+    } else {
+        SetPrivateSandboxStatus(false);
+        SetPublicSandboxStatus(false);
+    }
+    return temp;
+}
+static OutputType InnerGetOutputType()
+{
+    std::lock_guard<std::mutex> lock(g_sandboxMutex);
+    return g_sandboxStatus;
+}
+static std::string InnerGetOutputDir()
+{
+    if (IsPrivateSandboxEnable()) {
+        return "/data/storage/el2/base/files/hiapplog";
+    } else if (IsShareSandboxEnable()) {
+        return "/data/storage/el2/log/hiapplog";
+    }
+    return "";
+}
+
+bool HiLogFlushAppLog()
+{
+    return InnerFlushAppLog();
+}
+
+bool HiLogCleanAppLog()
+{
+    return InnerCleanAppLog();
+}
+
+int HiLogGetAppLogFile(int seconds, char* buffer, unsigned length)
+{
+    std::vector<std::string> files = InnerGetAppLogFile(seconds);
+    std::string result;
+    for (auto file : files) {
+        result += file;
+        result += ",";
+    }
+    if (!result.empty()) {
+        result.pop_back();
+    }
+    if (snprintf_s(buffer, length, length - 1, "%s", result.c_str()) <= 0) {
+        return -1;
+    }
+    return 0;
+}
+
+OutputType HiLogSetOutputType(OutputType type)
+{
+    return InnerSetOutputType(type);
+}
+
+OutputType HiLogSetOutputTypeByDomainId(OutputType type, int* domains, int length, bool isExclude)
+{
+    std::vector<int> domainVec;
+    for (int i = 0; i < length; ++i) {
+        domainVec.push_back(domains[i]);
+    }
+    return InnerSetOutputTypeByDomainId(type, domainVec, isExclude);
+}
+
+OutputType HiLogGetOutputType()
+{
+    return InnerGetOutputType();
+}
+
+int HiLogGetOutputDir(char* buffer, unsigned length)
+{
+    std::string dir = InnerGetOutputDir();
+    if (snprintf_s(buffer, length, length - 1, "%s", dir.c_str()) <= 0) {
+        return -1;
+    }
+    return 0;
+}
+}
+}
+#endif
