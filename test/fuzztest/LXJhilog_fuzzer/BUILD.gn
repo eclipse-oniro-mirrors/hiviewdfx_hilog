@@ -11,14 +11,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-#####################hydra-fuzz###################
-import("../../../hilog.gni")
 import("//build/config/features.gni")
 import("//build/test.gni")
 
+module_output_path = "hilog/hilog"
+
 ##############################fuzztest##########################################
 ohos_fuzztest("LXJhilogFuzzTest") {
-  module_out_path = "hilog/hilog"
+  module_out_path = module_output_path
+
+  fuzz_config_file = "../LXJhilog_fuzzer"
 
   include_dirs = [
     "../../../services/hilogd/include",
@@ -29,7 +31,12 @@ ohos_fuzztest("LXJhilogFuzzTest") {
     "../../../frameworks/libhilog/socket/include",
     "../../../interfaces/native/innerkits/include",
   ]
-  cflags = ["-g","-O0","-Wno-unused-variable","-fno-omit-frame-pointer"]
+  cflags = [
+    "-g",
+    "-O0",
+    "-Wno-unused-variable",
+    "-fno-omit-frame-pointer",
+  ]
   defines = [ "__RECV_MSG_WITH_UCRED_" ]
   sources = [
     "LXJhilog_fuzzer.cpp",
@@ -47,9 +54,8 @@ ohos_fuzztest("LXJhilogFuzzTest") {
     "../../../services/hilogd/service_controller.cpp",
     "../../../frameworks/libhilog/socket/socket.cpp",
   ]
-  deps = [
-    "../../../interfaces/native/innerkits:libhilog",
-  ]
+  configs = [ "../../../frameworks/libhilog:libhilog_config" ]
+  deps = [ "../../../interfaces/native/innerkits:libhilog" ]
   external_deps = [
     "bounds_checking_function:libsec_shared",
     "ffrt:libffrt",
@@ -57,14 +63,12 @@ ohos_fuzztest("LXJhilogFuzzTest") {
     "zlib:shared_libz",
     "c_utils:utils",
   ]
+  part_name = "hilog"
+  subsystem_name = "hiviewdfx"
 }
 ###############################################################################
 group("fuzztest") {
   testonly = true
-  deps = []
-  deps += [
-    # deps file
-    ":LXJhilogFuzzTest",
-  ]
+  deps = [ ":LXJhilogFuzzTest" ]
 }
 ###############################################################################

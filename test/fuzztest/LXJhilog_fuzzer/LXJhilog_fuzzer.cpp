@@ -163,6 +163,12 @@ namespace OHOS {
     constexpr uint8_t TEST_LOG_DOMAINS = 10;
     constexpr uint8_t TEST_LOG_STATS = 11;
 
+    // LogStats indexes arrays by level and log type, so keep fuzzed values in range.
+    constexpr uint16_t VALID_LOG_LEVEL_MIN = static_cast<uint16_t>(LOG_DEBUG);
+    constexpr uint16_t VALID_LOG_LEVEL_MAX = static_cast<uint16_t>(LOG_LEVEL_MAX) - 1;
+    constexpr uint16_t VALID_LOG_TYPE_MIN = static_cast<uint16_t>(LOG_TYPE_MIN);
+    constexpr uint16_t VALID_LOG_TYPE_MAX = static_cast<uint16_t>(LOG_TYPE_MAX) - 1;
+
     void TestHilogBufferInsert(HiviewDFX::HilogBuffer& hilogBuffer, FuzzDataProvider& fdp)
     {
         constexpr uint16_t maxContentLen = 100;
@@ -188,6 +194,28 @@ namespace OHOS {
         buf[sizeof(HilogMsg) + tagLen - 1] = '\0';
         buf[totalLen - 1] = '\0';
 
+        bool isFull = false;
+        hilogBuffer.Insert(*msg, isFull);
+    }
+
+    void InsertFixedLog(HiviewDFX::HilogBuffer& hilogBuffer)
+    {
+        constexpr char tag[] = "fuzz";
+        constexpr char content[] = "log";
+        constexpr size_t totalLen = sizeof(HilogMsg) + sizeof(tag) + sizeof(content);
+        std::vector<uint8_t> buf(totalLen, 0);
+        HilogMsg* msg = reinterpret_cast<HilogMsg*>(buf.data());
+        msg->len = static_cast<uint16_t>(totalLen);
+        msg->version = 0;
+        msg->type = LOG_APP;
+        msg->level = LOG_INFO;
+        msg->tagLen = sizeof(tag);
+        if (memcpy_s(msg->tag, sizeof(tag), tag, sizeof(tag)) != EOK) {
+            return;
+        }
+        if (memcpy_s(msg->tag + sizeof(tag), sizeof(content), content, sizeof(content)) != EOK) {
+            return;
+        }
         bool isFull = false;
         hilogBuffer.Insert(*msg, isFull);
     }
@@ -222,16 +250,21 @@ namespace OHOS {
             filter.pids[k] = fdp.ConsumeIntegral<uint32_t>();
         }
 
-        HiviewDFX::HilogBuffer::ReaderId id = (HiviewDFX::HilogBuffer::ReaderId)&hilogBuffer;
-        hilogBuffer.Query(filter, id, fdp.ConsumeIntegralInRange<int>(0, maxQueryTail));
+        int tailCount = fdp.ConsumeIntegralInRange<int>(0, maxQueryTail);
+        // Query needs a registered reader. Insert a valid log first so querying with a
+        // non-zero tail count never dereferences the end iterator of an empty buffer.
+        InsertFixedLog(hilogBuffer);
+        HiviewDFX::HilogBuffer::ReaderId id = hilogBuffer.CreateBufReader([]() {});
+        hilogBuffer.Query(filter, id, tailCount);
+        hilogBuffer.RemoveBufReader(id);
     }
 
     void TestHilogBufferCountLog(HiviewDFX::HilogBuffer& hilogBuffer, FuzzDataProvider& fdp)
     {
         constexpr size_t countLogTagLen = 16;
         HiviewDFX::StatsInfo info;
-        info.level = fdp.ConsumeIntegral<uint16_t>();
-        info.type = fdp.ConsumeIntegral<uint16_t>();
+        info.level = fdp.ConsumeIntegralInRange<uint16_t>(VALID_LOG_LEVEL_MIN, VALID_LOG_LEVEL_MAX);
+        info.type = fdp.ConsumeIntegralInRange<uint16_t>(VALID_LOG_TYPE_MIN, VALID_LOG_TYPE_MAX);
         info.len = fdp.ConsumeIntegral<uint16_t>();
         info.dropped = fdp.ConsumeIntegral<uint16_t>();
         info.domain = fdp.ConsumeIntegral<uint32_t>();
@@ -703,13 +736,18 @@ namespace OHOS {
         }
 
         HiviewDFX::LogPersisterBuffer outBuf;
-        
+        if (memset_s(&outBuf, sizeof(outBuf), 0, sizeof(outBuf)) != EOK) {
+            return;
+        }
+
         HiviewDFX::NoneCompress noneCompress;
         noneCompress.Compress(inBuf, outBuf);
-        
+
+        outBuf.offset = 0;
         HiviewDFX::ZlibCompress zlibCompress;
         zlibCompress.Compress(inBuf, outBuf);
-        
+
+        outBuf.offset = 0;
         HiviewDFX::ZstdCompress zstdCompress;
         zstdCompress.Compress(inBuf, outBuf);
     }
@@ -733,8 +771,8 @@ namespace OHOS {
         switch (op) {
             case opStatsCount: {
                 HiviewDFX::StatsInfo info;
-                info.level = fdp.ConsumeIntegral<uint16_t>();
-                info.type = fdp.ConsumeIntegral<uint16_t>();
+                info.level = fdp.ConsumeIntegralInRange<uint16_t>(VALID_LOG_LEVEL_MIN, VALID_LOG_LEVEL_MAX);
+                info.type = fdp.ConsumeIntegralInRange<uint16_t>(VALID_LOG_TYPE_MIN, VALID_LOG_TYPE_MAX);
                 info.len = fdp.ConsumeIntegral<uint16_t>();
                 info.dropped = fdp.ConsumeIntegral<uint16_t>();
                 info.domain = fdp.ConsumeIntegral<uint32_t>();
