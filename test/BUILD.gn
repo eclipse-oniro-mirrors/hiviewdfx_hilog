@@ -104,7 +104,12 @@ group("hilog_unittest") {
 group("fuzztest") {
   testonly = true
   deps = [
+    "fuzztest/hilogbase_fuzzer:HiLogBaseFuzzTest",
+    "fuzztest/hilogcallback_fuzzer:HiLogCallbackFuzzTest",
     "fuzztest/hilogclient_fuzzer:HiLogClientFuzzTest",
+    "fuzztest/hilogndk_fuzzer:HiLogNdkFuzzTest",
+    "fuzztest/hilogprint_fuzzer:HiLogPrintFuzzTest",
     "fuzztest/hilogserver_fuzzer:HiLogServerFuzzTest",
+    "fuzztest/hilogtrace_fuzzer:HiLogTraceFuzzTest",
   ]
 }
