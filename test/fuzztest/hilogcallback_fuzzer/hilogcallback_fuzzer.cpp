@@ -17,18 +17,26 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string>
 
 #include "hilog/log.h"
 
 namespace OHOS {
 namespace {
+constexpr size_t MIN_LOG_LEVEL_DATA_SIZE = 2;
+constexpr uint8_t CALLBACK_CHOICE_COUNT = 3;
+constexpr uint8_t PREFER_STRATEGY_COUNT = 3;
+constexpr uint8_t CHOICE_SET_NULL = 0;
+constexpr uint8_t CHOICE_SET_CALLBACK = 1;
+
 void TestLogCallback(const LogType type, const LogLevel level,
     const unsigned int domain, const char *tag, const char *msg)
 {
-    // Empty callback for fuzz testing
+    (void)type;
+    (void)level;
+    (void)domain;
+    (void)tag;
+    (void)msg;
 }
-} // namespace
 
 void SetCallbackFuzzTest(const uint8_t *data, size_t size)
 {
@@ -36,10 +44,10 @@ void SetCallbackFuzzTest(const uint8_t *data, size_t size)
         return;
     }
 
-    uint8_t choice = data[0] % 3;
-    if (choice == 0) {
+    uint8_t choice = data[0] % CALLBACK_CHOICE_COUNT;
+    if (choice == CHOICE_SET_NULL) {
         LOG_SetCallback(nullptr);
-    } else if (choice == 1) {
+    } else if (choice == CHOICE_SET_CALLBACK) {
         LOG_SetCallback(TestLogCallback);
     } else {
         LOG_SetCallback(TestLogCallback);
@@ -59,14 +67,15 @@ void SetMinLogLevelFuzzTest(const uint8_t *data, size_t size)
 
 void SetLogLevelFuzzTest(const uint8_t *data, size_t size)
 {
-    if (data == nullptr || size < 2) {
+    if (data == nullptr || size < MIN_LOG_LEVEL_DATA_SIZE) {
         return;
     }
 
     LogLevel level = static_cast<LogLevel>(data[0] % LOG_LEVEL_MAX);
-    PreferStrategy prefer = static_cast<PreferStrategy>(data[1] % 3);
+    PreferStrategy prefer = static_cast<PreferStrategy>(data[1] % PREFER_STRATEGY_COUNT);
     HiLogSetAppLogLevel(level, prefer);
 }
+} // namespace
 } // namespace OHOS
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
@@ -76,4 +85,3 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     OHOS::SetLogLevelFuzzTest(data, size);
     return 0;
 }
-
