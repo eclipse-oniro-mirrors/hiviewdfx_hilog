@@ -23,12 +23,17 @@
 
 namespace OHOS {
 namespace {
+constexpr size_t HEADER_SIZE = sizeof(uint32_t);
+constexpr size_t HALF_DIVISOR = 2;
+constexpr size_t MAX_TAG_LEN = 32;
 constexpr size_t MAX_STR_LEN = 256;
+constexpr unsigned int MAX_DOMAIN = 0xD0FFFFF;
 constexpr LogLevel LEVELS[] = { LOG_DEBUG, LOG_INFO, LOG_WARN, LOG_ERROR, LOG_FATAL };
 constexpr LogType TYPES[] = { LOG_APP, LOG_INIT, LOG_CORE, LOG_KMSG };
-} // namespace
+constexpr size_t LEVEL_COUNT = sizeof(LEVELS) / sizeof(LEVELS[0]);
+constexpr size_t TYPE_COUNT = sizeof(TYPES) / sizeof(TYPES[0]);
 
-static std::string GetString(const uint8_t *data, size_t size, size_t maxLen)
+std::string GetString(const uint8_t *data, size_t size, size_t maxLen)
 {
     size_t len = (size < maxLen) ? size : maxLen;
     return std::string(reinterpret_cast<const char *>(data), len);
@@ -36,29 +41,33 @@ static std::string GetString(const uint8_t *data, size_t size, size_t maxLen)
 
 void HiLogBasePrintFuzzTest(const uint8_t *data, size_t size)
 {
-    if (data == nullptr || size < 4) {
+    if (data == nullptr || size < HEADER_SIZE) {
         return;
     }
     uint32_t idx = *reinterpret_cast<const uint32_t *>(data);
-    LogType type = TYPES[idx % 4];
-    LogLevel level = LEVELS[idx % 5];
-    unsigned int domain = idx % 0xD0FFFFF;
-    std::string tag = GetString(data + 4, size / 2 - 2, 32);
-    std::string msg = GetString(data + size / 2, size - size / 2, MAX_STR_LEN);
+    const uint8_t *payload = data + HEADER_SIZE;
+    size_t payloadSize = size - HEADER_SIZE;
+    size_t halfSize = payloadSize / HALF_DIVISOR;
+    LogType type = TYPES[idx % TYPE_COUNT];
+    LogLevel level = LEVELS[idx % LEVEL_COUNT];
+    unsigned int domain = idx % MAX_DOMAIN;
+    std::string tag = GetString(payload, halfSize, MAX_TAG_LEN);
+    std::string msg = GetString(payload + halfSize, payloadSize - halfSize, MAX_STR_LEN);
     HiLogBasePrint(type, level, domain, tag.c_str(), "%s", msg.c_str());
 }
 
 void HiLogBaseIsLoggableFuzzTest(const uint8_t *data, size_t size)
 {
-    if (data == nullptr || size < 4) {
+    if (data == nullptr || size < HEADER_SIZE) {
         return;
     }
     uint32_t idx = *reinterpret_cast<const uint32_t *>(data);
-    LogLevel level = LEVELS[idx % 5];
-    unsigned int domain = idx % 0xD0FFFFF;
-    std::string tag = GetString(data + 4, size - 4, 32);
+    LogLevel level = LEVELS[idx % LEVEL_COUNT];
+    unsigned int domain = idx % MAX_DOMAIN;
+    std::string tag = GetString(data + HEADER_SIZE, size - HEADER_SIZE, MAX_TAG_LEN);
     (void)HiLogBaseIsLoggable(domain, tag.c_str(), level);
 }
+} // namespace
 } // namespace OHOS
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
@@ -67,4 +76,3 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     OHOS::HiLogBaseIsLoggableFuzzTest(data, size);
     return 0;
 }
-
