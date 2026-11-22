@@ -22,6 +22,11 @@
 
 namespace OHOS {
 namespace {
+constexpr uint8_t TRACE_CHOICE_COUNT = 4;
+constexpr uint8_t CHOICE_REGISTER_NULL = 0;
+constexpr uint8_t CHOICE_REGISTER_FUNC = 1;
+constexpr uint8_t CHOICE_REGISTER_AND_UNREGISTER = 2;
+
 int TestRegisterFunc(uint64_t *chainId, uint32_t *flag,
     uint64_t *spanId, uint64_t *parentSpanId)
 {
@@ -39,25 +44,25 @@ int TestRegisterFunc(uint64_t *chainId, uint32_t *flag,
     }
     return 0;
 }
-} // namespace
 
 void RegisterTraceFuzzTest(const uint8_t *data, size_t size)
 {
     if (data == nullptr || size == 0) {
         return;
     }
-    uint8_t choice = data[0] % 4;
-    if (choice == 0) {
+    uint8_t choice = data[0] % TRACE_CHOICE_COUNT;
+    if (choice == CHOICE_REGISTER_NULL) {
         HiLogRegisterGetIdFun(nullptr);
-    } else if (choice == 1) {
+    } else if (choice == CHOICE_REGISTER_FUNC) {
         HiLogRegisterGetIdFun(TestRegisterFunc);
-    } else if (choice == 2) {
+    } else if (choice == CHOICE_REGISTER_AND_UNREGISTER) {
         HiLogRegisterGetIdFun(TestRegisterFunc);
         HiLogUnregisterGetIdFun(TestRegisterFunc);
     } else {
         HiLogUnregisterGetIdFun(nullptr);
     }
 }
+} // namespace
 } // namespace OHOS
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
@@ -65,4 +70,3 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     OHOS::RegisterTraceFuzzTest(data, size);
     return 0;
 }
-
