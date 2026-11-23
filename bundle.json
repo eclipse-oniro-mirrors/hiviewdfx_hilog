@@ -40,7 +40,7 @@
       "sub_component": [
         "//base/hiviewdfx/hilog/services/hilogtool:hilog",
         "//base/hiviewdfx/hilog/services/hilogd:hilogd",
-        "//base/hiviewdfx/hilog/interfaces/js:hilog_napi",
+        "//base/hiviewdfx/hilog/interfaces/js/hilog_napi",
         "//base/hiviewdfx/hilog/interfaces/cj:cj_hilog_ffi",
         "//base/hiviewdfx/hilog/frameworks/hilog_ndk:hilog_ndk",
         "//base/hiviewdfx/hilog/interfaces/native/innerkits:libhilog_base",
@@ -149,7 +149,25 @@
         "//base/hiviewdfx/hilog/test:fuzztest": {
           "compile_mode": "cross"
         },
-        "//base/hiviewdfx/hilog/interfaces/sandbox_log:libsandboxlog": {
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogbase_fuzzer:fuzztest": {
+          "compile_mode": "cross"
+        },
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogcallback_fuzzer:fuzztest": {
+          "compile_mode": "cross"
+        },
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogndk_fuzzer:fuzztest": {
+          "compile_mode": "cross"
+        },
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogprint_fuzzer:fuzztest": {
+          "compile_mode": "cross"
+        },
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogtrace_fuzzer:fuzztest": {
+          "compile_mode": "cross"
+        },
+        "//base/hiviewdfx/hilog/interfaces/native/innerkits:libhilog_base": {
+          "compile_mode": "cross"
+        },
+        "//base/hiviewdfx/hilog/interfaces/native/innerkits:libhilog": {
           "compile_mode": "cross"
         }
       }
