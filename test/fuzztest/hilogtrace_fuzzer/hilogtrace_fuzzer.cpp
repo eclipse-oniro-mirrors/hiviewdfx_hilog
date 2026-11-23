@@ -22,51 +22,66 @@
 
 namespace OHOS {
 namespace {
-constexpr uint8_t TRACE_CHOICE_COUNT = 4;
-constexpr uint8_t CHOICE_REGISTER_NULL = 0;
-constexpr uint8_t CHOICE_REGISTER_FUNC = 1;
-constexpr uint8_t CHOICE_REGISTER_AND_UNREGISTER = 2;
+constexpr size_t SPAN_ID_COUNT = 2;
+constexpr size_t MIN_DATA_SIZE = SPAN_ID_COUNT * sizeof(uint64_t) + sizeof(uint32_t);
+constexpr size_t OFFSET_CHAIN_ID = 0;
+constexpr size_t OFFSET_SPAN_ID = sizeof(uint64_t);
+constexpr size_t OFFSET_PARENT_SPAN_ID = SPAN_ID_COUNT * sizeof(uint64_t);
+constexpr uint32_t MAX_FLAGS = 0xFF;
+constexpr uint8_t TOGGLE_MODULO = 2;
+constexpr uint64_t TEST_CHAIN_ID = 0x123456789ABCDEF0ULL;
+constexpr uint64_t TEST_SPAN_ID = 0x11112222ULL;
+constexpr uint64_t TEST_PARENT_SPAN_ID = 0x33334444ULL;
 
-int TestRegisterFunc(uint64_t *chainId, uint32_t *flag,
-    uint64_t *spanId, uint64_t *parentSpanId)
+uint64_t TestIdHandler(uint64_t *chainId, uint32_t *flags, uint64_t *spanId, uint64_t *parentSpanId)
 {
     if (chainId != nullptr) {
-        *chainId = 0;
+        *chainId = TEST_CHAIN_ID;
     }
-    if (flag != nullptr) {
-        *flag = 0;
+    if (flags != nullptr) {
+        *flags = 1;
     }
     if (spanId != nullptr) {
-        *spanId = 0;
+        *spanId = TEST_SPAN_ID;
     }
     if (parentSpanId != nullptr) {
-        *parentSpanId = 0;
+        *parentSpanId = TEST_PARENT_SPAN_ID;
     }
     return 0;
 }
 
-void RegisterTraceFuzzTest(const uint8_t *data, size_t size)
+void RegisterIdHandlerFuzzTest(const uint8_t *data, size_t size)
 {
     if (data == nullptr || size == 0) {
         return;
     }
-    uint8_t choice = data[0] % TRACE_CHOICE_COUNT;
-    if (choice == CHOICE_REGISTER_NULL) {
-        HiLogRegisterGetIdFun(nullptr);
-    } else if (choice == CHOICE_REGISTER_FUNC) {
-        HiLogRegisterGetIdFun(TestRegisterFunc);
-    } else if (choice == CHOICE_REGISTER_AND_UNREGISTER) {
-        HiLogRegisterGetIdFun(TestRegisterFunc);
-        HiLogUnregisterGetIdFun(TestRegisterFunc);
+    if (data[0] % TOGGLE_MODULO == 0) {
+        RegisterTraceIdHandler(TestIdHandler);
     } else {
-        HiLogUnregisterGetIdFun(nullptr);
+        UnregisterTraceIdHandler(TestIdHandler);
     }
+}
+
+void ParseTraceIdFuzzTest(const uint8_t *data, size_t size)
+{
+    if (data == nullptr || size < MIN_DATA_SIZE) {
+        return;
+    }
+    uint64_t chainId = *reinterpret_cast<const uint64_t *>(data + OFFSET_CHAIN_ID);
+    uint64_t spanId = *reinterpret_cast<const uint64_t *>(data + OFFSET_SPAN_ID);
+    uint32_t flags = (*reinterpret_cast<const uint32_t *>(data + OFFSET_PARENT_SPAN_ID)) & MAX_FLAGS;
+    (void)chainId;
+    (void)spanId;
+    (void)flags;
+    RegisterTraceIdHandler(TestIdHandler);
+    UnregisterTraceIdHandler(TestIdHandler);
 }
 } // namespace
 } // namespace OHOS
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
-    OHOS::RegisterTraceFuzzTest(data, size);
+    OHOS::RegisterIdHandlerFuzzTest(data, size);
+    OHOS::ParseTraceIdFuzzTest(data, size);
     return 0;
 }
