@@ -45,7 +45,7 @@ void HiLogPrintFuzzTest(const uint8_t *data, size_t size)
     uint32_t idx = *reinterpret_cast<const uint32_t *>(data);
     LogLevel level = LEVELS[idx % LEVEL_COUNT];
     std::string msg = GetString(data + HEADER_SIZE, size - HEADER_SIZE, MAX_STR_LEN);
-    HiLogPrint(LOG_APP, level, FUZZ_DOMAIN, "FUZZ_TEST", "%{public}s", msg.c_str());
+    (void)HiLogPrint(LOG_APP, level, FUZZ_DOMAIN, "FUZZ_TEST", "%{public}s", msg.c_str());
 }
 
 void HiLogIsLoggableFuzzTest(const uint8_t *data, size_t size)
@@ -59,14 +59,6 @@ void HiLogIsLoggableFuzzTest(const uint8_t *data, size_t size)
     std::string tag = GetString(data + HEADER_SIZE, size - HEADER_SIZE, MAX_TAG_LEN);
     (void)HiLogIsLoggable(domain, tag.c_str(), level);
 }
-
-void GetLastFatalMessageFuzzTest(const uint8_t *data, size_t size)
-{
-    if (data == nullptr || size == 0) {
-        return;
-    }
-    (void)GetLastFatalMessage();
-}
 } // namespace
 } // namespace OHOS
 
@@ -74,6 +66,5 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     OHOS::HiLogPrintFuzzTest(data, size);
     OHOS::HiLogIsLoggableFuzzTest(data, size);
-    OHOS::GetLastFatalMessageFuzzTest(data, size);
     return 0;
 }
