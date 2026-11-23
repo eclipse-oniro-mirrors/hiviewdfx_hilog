@@ -17,8 +17,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
-#include "hilog_trace.h"
+#include "hilog/log.h"
 
 namespace OHOS {
 namespace {
@@ -26,62 +27,32 @@ constexpr size_t SPAN_ID_COUNT = 2;
 constexpr size_t MIN_DATA_SIZE = SPAN_ID_COUNT * sizeof(uint64_t) + sizeof(uint32_t);
 constexpr size_t OFFSET_CHAIN_ID = 0;
 constexpr size_t OFFSET_SPAN_ID = sizeof(uint64_t);
-constexpr size_t OFFSET_PARENT_SPAN_ID = SPAN_ID_COUNT * sizeof(uint64_t);
+constexpr size_t OFFSET_FLAGS = SPAN_ID_COUNT * sizeof(uint64_t);
 constexpr uint32_t MAX_FLAGS = 0xFF;
-constexpr uint8_t TOGGLE_MODULO = 2;
-constexpr uint64_t TEST_CHAIN_ID = 0x123456789ABCDEF0ULL;
-constexpr uint64_t TEST_SPAN_ID = 0x11112222ULL;
-constexpr uint64_t TEST_PARENT_SPAN_ID = 0x33334444ULL;
+constexpr unsigned int TRACE_DOMAIN = 0xD002D00;
+constexpr LogLevel LEVELS[] = { LOG_DEBUG, LOG_INFO, LOG_WARN, LOG_ERROR, LOG_FATAL };
+constexpr size_t LEVEL_COUNT = sizeof(LEVELS) / sizeof(LEVELS[0]);
 
-uint64_t TestIdHandler(uint64_t *chainId, uint32_t *flags, uint64_t *spanId, uint64_t *parentSpanId)
-{
-    if (chainId != nullptr) {
-        *chainId = TEST_CHAIN_ID;
-    }
-    if (flags != nullptr) {
-        *flags = 1;
-    }
-    if (spanId != nullptr) {
-        *spanId = TEST_SPAN_ID;
-    }
-    if (parentSpanId != nullptr) {
-        *parentSpanId = TEST_PARENT_SPAN_ID;
-    }
-    return 0;
-}
-
-void RegisterIdHandlerFuzzTest(const uint8_t *data, size_t size)
-{
-    if (data == nullptr || size == 0) {
-        return;
-    }
-    if (data[0] % TOGGLE_MODULO == 0) {
-        RegisterTraceIdHandler(TestIdHandler);
-    } else {
-        UnregisterTraceIdHandler(TestIdHandler);
-    }
-}
-
-void ParseTraceIdFuzzTest(const uint8_t *data, size_t size)
+void TraceLogPrintFuzzTest(const uint8_t *data, size_t size)
 {
     if (data == nullptr || size < MIN_DATA_SIZE) {
         return;
     }
     uint64_t chainId = *reinterpret_cast<const uint64_t *>(data + OFFSET_CHAIN_ID);
     uint64_t spanId = *reinterpret_cast<const uint64_t *>(data + OFFSET_SPAN_ID);
-    uint32_t flags = (*reinterpret_cast<const uint32_t *>(data + OFFSET_PARENT_SPAN_ID)) & MAX_FLAGS;
-    (void)chainId;
-    (void)spanId;
-    (void)flags;
-    RegisterTraceIdHandler(TestIdHandler);
-    UnregisterTraceIdHandler(TestIdHandler);
+    uint32_t flags = (*reinterpret_cast<const uint32_t *>(data + OFFSET_FLAGS)) & MAX_FLAGS;
+    LogLevel level = LEVELS[flags % LEVEL_COUNT];
+    (void)HiLogIsLoggable(TRACE_DOMAIN, "HILOG_TRACE_FUZZ", level);
+    (void)HiLogPrint(LOG_CORE, level, TRACE_DOMAIN, "HILOG_TRACE_FUZZ",
+        "chainId=%{public}llu spanId=%{public}llu flags=%{public}u",
+        static_cast<unsigned long long>(chainId),
+        static_cast<unsigned long long>(spanId), flags);
 }
 } // namespace
 } // namespace OHOS
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
-    OHOS::RegisterIdHandlerFuzzTest(data, size);
-    OHOS::ParseTraceIdFuzzTest(data, size);
+    OHOS::TraceLogPrintFuzzTest(data, size);
     return 0;
 }
