@@ -47,7 +47,7 @@ bool LogMmapManager::IsParentDirExists(const std::string& path)
 {
     fs::path filePath(path);
     fs::path parentDir = filePath.parent_path();
-    // The parent directory should already be created in the LogFileManager class
+    // The parent directory should already be created in the PageSwitchLogFileManager class
     // If it doesn't exist, the initialization should fail
     if (!parentDir.empty()) {
         std::error_code ec;

@@ -24,6 +24,9 @@ namespace HiviewDFX {
 inline constexpr uint64_t HILOG_FDSAN_TAG = 0xd002d00;
 inline constexpr int TM_YEAR_BASE = 1900;
 inline constexpr int TM_STRING_SIZE = 20;
+inline constexpr size_t MAX_LOG_LEN = 1024;
+inline constexpr int SUCCESS = 0;
+inline const std::string LOG_FILE_SUFFIX = ".log";
 
 inline const char* GetProcessName()
 {
