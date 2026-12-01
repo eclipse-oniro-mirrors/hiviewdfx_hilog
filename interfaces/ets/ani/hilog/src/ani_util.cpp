@@ -57,9 +57,10 @@ bool AniUtil::IsRefUndefined(ani_env *env, ani_ref ref)
 
 bool AniUtil::IsRefNull(ani_env *env, ani_ref ref)
 {
-    ani_boolean isNull = ANI_FALSE;
-    env->Reference_IsNull(ref, &isNull);
-    return isNull;
+    ani_ref undefinedRef = nullptr;
+    ani_boolean isNullish = ANI_FALSE;
+    return env->GetUndefined(&undefinedRef) == ANI_OK &&
+        env->Reference_Equals(ref, undefinedRef, &isNullish) == ANI_OK && isNullish && !IsRefUndefined(env, ref);
 }
 
 AniArgsType AniUtil::AniArgGetType(ani_env *env, ani_object element)
