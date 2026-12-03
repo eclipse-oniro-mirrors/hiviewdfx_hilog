@@ -36,7 +36,6 @@ enum AniArgsType {
 class AniUtil {
 public:
     static bool IsRefUndefined(ani_env *env, ani_ref ref);
-    static bool IsRefNull(ani_env *env, ani_ref ref);
     static AniArgsType AniArgGetType(ani_env *env, ani_object element);
     static bool AniEnumToInt32(ani_env *env, ani_enum_item enumItem, int32_t &value);
     static bool AniInt32ToEnumOutputType(ani_env *env, int32_t value, ani_enum_item& enumItem);
