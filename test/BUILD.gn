@@ -108,9 +108,9 @@ group("fuzztest") {
     "fuzztest/hilogcallback_fuzzer:HiLogCallbackFuzzTest",
     "fuzztest/hilogclient_fuzzer:HiLogClientFuzzTest",
     "fuzztest/hilogndk_fuzzer:HiLogNdkFuzzTest",
-    "fuzztest/hilogprint_fuzzer:HiLogPrintFuzzTest",
-    "fuzztest/hilogserver_fuzzer:HiLogServerFuzzTest",
     "fuzztest/hilogprint_fuzzer:HilogprintFuzzTest",
+    "fuzztest/hilogserver_fuzzer:HiLogServerFuzzTest",
     "fuzztest/hilogsnapshot_fuzzer:HilogsnapshotFuzzTest",
+    "fuzztest/hilogtrace_fuzzer:HiLogTraceFuzzTest",
   ]
 }

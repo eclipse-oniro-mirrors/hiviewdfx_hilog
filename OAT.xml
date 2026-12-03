@@ -29,7 +29,6 @@
                 <filteritem type="filepath" name="test/fuzztest/hilogbase_fuzzer/corpus/init" desc="fuzz test corpus file"/>
                 <filteritem type="filepath" name="test/fuzztest/hilogcallback_fuzzer/corpus/init" desc="fuzz test corpus file"/>
                 <filteritem type="filepath" name="test/fuzztest/hilogndk_fuzzer/corpus/init" desc="fuzz test corpus file"/>
-                <filteritem type="filepath" name="test/fuzztest/hilogprint_fuzzer/corpus/init" desc="fuzz test corpus file"/>
                 <filteritem type="filepath" name="test/fuzztest/hilogtrace_fuzzer/corpus/init" desc="fuzz test corpus file"/>
             </filefilter>
             <filefilter name="defaultPolicyFilter" desc="Filters for compatibility，license header policies">
