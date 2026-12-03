@@ -110,6 +110,7 @@ group("fuzztest") {
     "fuzztest/hilogndk_fuzzer:HiLogNdkFuzzTest",
     "fuzztest/hilogprint_fuzzer:HiLogPrintFuzzTest",
     "fuzztest/hilogserver_fuzzer:HiLogServerFuzzTest",
-    "fuzztest/hilogtrace_fuzzer:HiLogTraceFuzzTest",
+    "fuzztest/hilogprint_fuzzer:HilogprintFuzzTest",
+    "fuzztest/hilogsnapshot_fuzzer:HilogsnapshotFuzzTest",
   ]
 }
