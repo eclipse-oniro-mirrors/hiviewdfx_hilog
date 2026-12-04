@@ -106,5 +106,8 @@ group("fuzztest") {
   deps = [
     "fuzztest/hilogclient_fuzzer:HiLogClientFuzzTest",
     "fuzztest/hilogserver_fuzzer:HiLogServerFuzzTest",
+    "fuzztest/hilogprint_fuzzer:HilogprintFuzzTest",
+    "fuzztest/hilogsnapshot_fuzzer:HilogsnapshotFuzzTest",
+    "fuzztest/LXJhilog_fuzzer:LXJhilogFuzzTest",
   ]
 }
