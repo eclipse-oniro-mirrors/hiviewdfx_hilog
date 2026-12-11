@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,16 +13,9 @@
  * limitations under the License.
  */
 
-#ifndef LXJ_HILOG_FUZZER_H
-#define LXJ_HILOG_FUZZER_H
+#ifndef HILOG_LOGFILE_FUZZER_H
+#define HILOG_LOGFILE_FUZZER_H
 
-#include <cstdint>
-#include <unistd.h>
-#include <climits>
-#include <cstdio>
-#include <cstdlib>
-#include <fcntl.h>
+#define FUZZ_PROJECT_NAME "hiloglogfile_fuzzer"
 
-#define FUZZ_PROJECT_NAME "LXJhilog_fuzzer"
-
-#endif // LXJ_HILOG_FUZZER_H
+#endif // HILOG_LOGFILE_FUZZER_H

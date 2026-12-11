@@ -129,7 +129,7 @@
         "//base/hiviewdfx/hilog/test:fuzztest",
         "//base/hiviewdfx/hilog/test/fuzztest/hilogprint_fuzzer:fuzztest",
         "//base/hiviewdfx/hilog/test/fuzztest/hilogsnapshot_fuzzer:fuzztest",
-        "//base/hiviewdfx/hilog/test/fuzztest/LXJhilog_fuzzer:fuzztest"
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogd_fuzzer:fuzztest"
       ],
       "conditions": {
         "//base/hiviewdfx/hilog/services/hilogtool:hilog": {
