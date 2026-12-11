@@ -39,6 +39,14 @@ constexpr uint16_t VALID_LOG_LEVEL_MAX = static_cast<uint16_t>(LOG_LEVEL_MAX) - 
 constexpr uint16_t VALID_LOG_TYPE_MIN = static_cast<uint16_t>(LOG_TYPE_MIN);
 constexpr uint16_t VALID_LOG_TYPE_MAX = static_cast<uint16_t>(LOG_TYPE_MAX) - 1;
 
+constexpr uint8_t LOGFILE_CHOICE_KMSG = 0;
+constexpr uint8_t LOGFILE_CHOICE_PARSER = 1;
+constexpr uint8_t LOGFILE_CHOICE_COMPRESS = 2;
+constexpr uint8_t LOGFILE_CHOICE_DOMAINS = 3;
+constexpr uint8_t LOGFILE_CHOICE_STATS = 4;
+constexpr uint8_t LOGFILE_CHOICE_MIN = LOGFILE_CHOICE_KMSG;
+constexpr uint8_t LOGFILE_CHOICE_MAX = LOGFILE_CHOICE_STATS;
+
     void TestLogKmsg(FuzzDataProvider& fdp)
     {
         constexpr int maxKmsgOpCount = 10;
@@ -213,18 +221,18 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         return 0;
     }
     FuzzUtil::FuzzDataProvider fdp(data, size);
-    uint8_t choice = fdp.ConsumeIntegralInRange<uint8_t>(0, 4);
+    uint8_t choice = fdp.ConsumeIntegralInRange<uint8_t>(LOGFILE_CHOICE_MIN, LOGFILE_CHOICE_MAX);
     switch (choice) {
-        case 0:
+        case LOGFILE_CHOICE_KMSG:
             OHOS::TestLogKmsg(fdp);
             break;
-        case 1:
+        case LOGFILE_CHOICE_PARSER:
             OHOS::TestKmsgParser(fdp);
             break;
-        case 2:
+        case LOGFILE_CHOICE_COMPRESS:
             OHOS::TestLogCompress(fdp);
             break;
-        case 3:
+        case LOGFILE_CHOICE_DOMAINS:
             OHOS::TestLogDomains(fdp);
             break;
         default:

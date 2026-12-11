@@ -32,6 +32,12 @@
 namespace OHOS {
 using namespace FuzzUtil;
 
+constexpr uint8_t COLLECTOR_CHOICE_CMD_EXECUTOR = 0;
+constexpr uint8_t COLLECTOR_CHOICE_LOG_COLLECTOR = 1;
+constexpr uint8_t COLLECTOR_CHOICE_LOG_FILTER = 2;
+constexpr uint8_t COLLECTOR_CHOICE_MIN = COLLECTOR_CHOICE_CMD_EXECUTOR;
+constexpr uint8_t COLLECTOR_CHOICE_MAX = COLLECTOR_CHOICE_LOG_FILTER;
+
     void TestCmdExecutor(FuzzDataProvider& fdp)
     {
         constexpr int maxCmdCount = 10;
@@ -163,10 +169,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         return 0;
     }
     FuzzUtil::FuzzDataProvider fdp(data, size);
-    uint8_t choice = fdp.ConsumeIntegralInRange<uint8_t>(0, 2);
-    if (choice == 0) {
+    uint8_t choice = fdp.ConsumeIntegralInRange<uint8_t>(COLLECTOR_CHOICE_MIN, COLLECTOR_CHOICE_MAX);
+    if (choice == COLLECTOR_CHOICE_CMD_EXECUTOR) {
         OHOS::TestCmdExecutor(fdp);
-    } else if (choice == 1) {
+    } else if (choice == COLLECTOR_CHOICE_LOG_COLLECTOR) {
         OHOS::TestLogCollector(fdp);
     } else {
         OHOS::TestLogFilter(fdp);
