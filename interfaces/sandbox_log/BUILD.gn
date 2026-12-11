@@ -35,12 +35,14 @@ ohos_shared_library("libsandboxlog") {
 
   sources = [
     "$sandbox_log_root/page_switch_log.cpp",
-    "$sandbox_log_root/sandbox_logger.cpp",
-    "$sandbox_log_root/log_file_manager.cpp",
+    "$sandbox_log_root/page_switch_logger.cpp",
+    "$sandbox_log_root/page_switch_log_file_manager.cpp",
     "$sandbox_log_root/log_mmap_manager.cpp",
     "$sandbox_log_root/sandbox_utils.cpp",
-    "$sandbox_log_root/app_file_manager.cpp",
-    "$sandbox_log_root/appbox_logger.cpp",
+    "$sandbox_log_root/app_log_file_manager.cpp",
+    "$sandbox_log_root/app_logger.cpp",
+    "$sandbox_log_root/base_file_manager.cpp",
+    "$sandbox_log_root/async_log_worker.cpp",
   ]
 
   defines = [
