@@ -169,10 +169,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         return 0;
     }
     FuzzUtil::FuzzDataProvider fdp(data, size);
-    uint8_t choice = fdp.ConsumeIntegralInRange<uint8_t>(COLLECTOR_CHOICE_MIN, COLLECTOR_CHOICE_MAX);
-    if (choice == COLLECTOR_CHOICE_CMD_EXECUTOR) {
+    uint8_t choice = fdp.ConsumeIntegralInRange<uint8_t>(OHOS::COLLECTOR_CHOICE_MIN, OHOS::COLLECTOR_CHOICE_MAX);
+    if (choice == OHOS::COLLECTOR_CHOICE_CMD_EXECUTOR) {
         OHOS::TestCmdExecutor(fdp);
-    } else if (choice == COLLECTOR_CHOICE_LOG_COLLECTOR) {
+    } else if (choice == OHOS::COLLECTOR_CHOICE_LOG_COLLECTOR) {
         OHOS::TestLogCollector(fdp);
     } else {
         OHOS::TestLogFilter(fdp);

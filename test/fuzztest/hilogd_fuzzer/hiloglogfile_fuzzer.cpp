@@ -221,18 +221,18 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         return 0;
     }
     FuzzUtil::FuzzDataProvider fdp(data, size);
-    uint8_t choice = fdp.ConsumeIntegralInRange<uint8_t>(LOGFILE_CHOICE_MIN, LOGFILE_CHOICE_MAX);
+    uint8_t choice = fdp.ConsumeIntegralInRange<uint8_t>(OHOS::LOGFILE_CHOICE_MIN, OHOS::LOGFILE_CHOICE_MAX);
     switch (choice) {
-        case LOGFILE_CHOICE_KMSG:
+        case OHOS::LOGFILE_CHOICE_KMSG:
             OHOS::TestLogKmsg(fdp);
             break;
-        case LOGFILE_CHOICE_PARSER:
+        case OHOS::LOGFILE_CHOICE_PARSER:
             OHOS::TestKmsgParser(fdp);
             break;
-        case LOGFILE_CHOICE_COMPRESS:
+        case OHOS::LOGFILE_CHOICE_COMPRESS:
             OHOS::TestLogCompress(fdp);
             break;
-        case LOGFILE_CHOICE_DOMAINS:
+        case OHOS::LOGFILE_CHOICE_DOMAINS:
             OHOS::TestLogDomains(fdp);
             break;
         default:
