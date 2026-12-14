@@ -1,0 +1,67 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+#####################hydra-fuzz###################
+import("../../../hilog.gni")
+import("//build/config/features.gni")
+import("//build/test.gni")
+
+##############################fuzztest##########################################
+ohos_fuzztest("DgramSocketClientFuzzTest") {
+  module_out_path = "hilog/hilog"
+  fuzz_config_file = "//base/hiviewdfx/hilog/test/fuzztest/dgramsocketclient_fuzzer"
+
+  include_dirs = [
+    "../common",
+    "../../../frameworks/libhilog/socket/include",
+    "../../../frameworks/libhilog/include",
+    "../../../frameworks/libhilog/utils/include",
+    "../../../interfaces/native/innerkits/include",
+  ]
+
+  cflags = [
+    "-g",
+    "-O0",
+    "-Wno-unused-variable",
+    "-fno-omit-frame-pointer",
+  ]
+
+  sources = [
+    "../../../frameworks/libhilog/socket/socket.cpp",
+    "../../../frameworks/libhilog/socket/socket_client.cpp",
+    "../../../frameworks/libhilog/socket/socket_server.cpp",
+    "../../../frameworks/libhilog/socket/dgram_socket_client.cpp",
+    "../../../frameworks/libhilog/socket/dgram_socket_server.cpp",
+    "../../../frameworks/libhilog/socket/seq_packet_socket_client.cpp",
+    "../../../frameworks/libhilog/socket/hilog_input_socket_client.cpp",
+    "../../../frameworks/libhilog/socket/hilog_input_socket_server.cpp",
+    "dgramsocketclient_fuzzer.cpp",
+  ]
+
+  configs = [ "../../../frameworks/libhilog:libhilog_config" ]
+  deps = [ "../../../interfaces/native/innerkits:libhilog" ]
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "init:libbegetutil",
+  ]
+  part_name = "hilog"
+  subsystem_name = "hiviewdfx"
+}
+
+###############################################################################
+group("fuzztest") {
+  testonly = true
+  deps = []
+  deps += [ ":DgramSocketClientFuzzTest" ]
+}
+###############################################################################
