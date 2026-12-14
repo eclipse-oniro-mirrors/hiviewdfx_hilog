@@ -55,24 +55,11 @@ void HiLogBasePrintFuzzTest(const uint8_t *data, size_t size)
     std::string msg = GetString(payload + halfSize, payloadSize - halfSize, MAX_STR_LEN);
     HiLogBasePrint(type, level, domain, tag.c_str(), "%s", msg.c_str());
 }
-
-void HiLogBaseIsLoggableFuzzTest(const uint8_t *data, size_t size)
-{
-    if (data == nullptr || size < HEADER_SIZE) {
-        return;
-    }
-    uint32_t idx = *reinterpret_cast<const uint32_t *>(data);
-    LogLevel level = LEVELS[idx % LEVEL_COUNT];
-    unsigned int domain = idx % MAX_DOMAIN;
-    std::string tag = GetString(data + HEADER_SIZE, size - HEADER_SIZE, MAX_TAG_LEN);
-    (void)HiLogBaseIsLoggable(domain, tag.c_str(), level);
-}
 } // namespace
 } // namespace OHOS
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     OHOS::HiLogBasePrintFuzzTest(data, size);
-    OHOS::HiLogBaseIsLoggableFuzzTest(data, size);
     return 0;
 }

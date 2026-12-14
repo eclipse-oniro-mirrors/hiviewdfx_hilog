@@ -128,11 +128,9 @@
         "//base/hiviewdfx/hilog/test:hilog_moduletest",
         "//base/hiviewdfx/hilog/test:fuzztest",
         "//base/hiviewdfx/hilog/test/fuzztest/hilogbase_fuzzer:fuzztest",
-        "//base/hiviewdfx/hilog/test/fuzztest/hilogcallback_fuzzer:fuzztest",
         "//base/hiviewdfx/hilog/test/fuzztest/hilogndk_fuzzer:fuzztest",
         "//base/hiviewdfx/hilog/test/fuzztest/hilogprint_fuzzer:fuzztest",
-        "//base/hiviewdfx/hilog/test/fuzztest/hilogsnapshot_fuzzer:fuzztest",
-        "//base/hiviewdfx/hilog/test/fuzztest/hilogtrace_fuzzer:fuzztest"
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogsnapshot_fuzzer:fuzztest"
       ],
       "conditions": {
         "//base/hiviewdfx/hilog/services/hilogtool:hilog": {

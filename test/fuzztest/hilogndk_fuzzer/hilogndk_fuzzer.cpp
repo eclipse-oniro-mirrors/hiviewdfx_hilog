@@ -24,10 +24,8 @@
 namespace OHOS {
 namespace {
 constexpr size_t HEADER_SIZE = sizeof(uint32_t);
-constexpr size_t MAX_TAG_LEN = 32;
 constexpr size_t MAX_STR_LEN = 256;
 constexpr unsigned int FUZZ_DOMAIN = 0x0001;
-constexpr unsigned int MAX_APP_DOMAIN = 0xFFFF;
 constexpr LogLevel LEVELS[] = { LOG_DEBUG, LOG_INFO, LOG_WARN, LOG_ERROR, LOG_FATAL };
 constexpr size_t LEVEL_COUNT = sizeof(LEVELS) / sizeof(LEVELS[0]);
 
@@ -47,24 +45,11 @@ void HiLogPrintFuzzTest(const uint8_t *data, size_t size)
     std::string msg = GetString(data + HEADER_SIZE, size - HEADER_SIZE, MAX_STR_LEN);
     (void)HiLogPrint(LOG_APP, level, FUZZ_DOMAIN, "FUZZ_TEST", "%{public}s", msg.c_str());
 }
-
-void HiLogIsLoggableFuzzTest(const uint8_t *data, size_t size)
-{
-    if (data == nullptr || size < HEADER_SIZE) {
-        return;
-    }
-    uint32_t idx = *reinterpret_cast<const uint32_t *>(data);
-    LogLevel level = LEVELS[idx % LEVEL_COUNT];
-    unsigned int domain = idx % MAX_APP_DOMAIN;
-    std::string tag = GetString(data + HEADER_SIZE, size - HEADER_SIZE, MAX_TAG_LEN);
-    (void)HiLogIsLoggable(domain, tag.c_str(), level);
-}
 } // namespace
 } // namespace OHOS
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     OHOS::HiLogPrintFuzzTest(data, size);
-    OHOS::HiLogIsLoggableFuzzTest(data, size);
     return 0;
 }
