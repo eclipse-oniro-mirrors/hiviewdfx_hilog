@@ -1,0 +1,55 @@
+/*
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "hilogndk_fuzzer.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+#include "hilog/log.h"
+
+namespace OHOS {
+namespace {
+constexpr size_t HEADER_SIZE = sizeof(uint32_t);
+constexpr size_t MAX_STR_LEN = 256;
+constexpr unsigned int FUZZ_DOMAIN = 0x0001;
+constexpr LogLevel LEVELS[] = { LOG_DEBUG, LOG_INFO, LOG_WARN, LOG_ERROR, LOG_FATAL };
+constexpr size_t LEVEL_COUNT = sizeof(LEVELS) / sizeof(LEVELS[0]);
+
+std::string GetString(const uint8_t *data, size_t size, size_t maxLen)
+{
+    size_t len = (size < maxLen) ? size : maxLen;
+    return std::string(reinterpret_cast<const char *>(data), len);
+}
+
+void HiLogPrintFuzzTest(const uint8_t *data, size_t size)
+{
+    if (data == nullptr || size < HEADER_SIZE) {
+        return;
+    }
+    uint32_t idx = *reinterpret_cast<const uint32_t *>(data);
+    LogLevel level = LEVELS[idx % LEVEL_COUNT];
+    std::string msg = GetString(data + HEADER_SIZE, size - HEADER_SIZE, MAX_STR_LEN);
+    (void)HiLogPrint(LOG_APP, level, FUZZ_DOMAIN, "FUZZ_TEST", "%{public}s", msg.c_str());
+}
+} // namespace
+} // namespace OHOS
+
+extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+{
+    OHOS::HiLogPrintFuzzTest(data, size);
+    return 0;
+}
