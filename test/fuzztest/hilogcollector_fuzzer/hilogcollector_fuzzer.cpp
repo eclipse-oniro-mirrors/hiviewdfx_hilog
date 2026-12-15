@@ -23,7 +23,7 @@
 
 #include "cmd_executor.h"
 #include "flow_control.h"
-#include "fuzz_util.h"
+#include "../common/hilogd_fuzz_util.h"
 #include "log_buffer.h"
 #include "log_collector.h"
 #include "log_filter.h"

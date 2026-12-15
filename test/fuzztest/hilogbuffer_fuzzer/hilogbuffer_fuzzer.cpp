@@ -22,7 +22,7 @@
 #include <string>
 #include <vector>
 
-#include "fuzz_util.h"
+#include "../common/hilogd_fuzz_util.h"
 #include "log_buffer.h"
 #include "log_filter.h"
 #include "log_stats.h"
