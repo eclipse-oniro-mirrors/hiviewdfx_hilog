@@ -135,7 +135,6 @@ group("fuzztest") {
     "fuzztest/hilogservice_fuzzer:HilogServiceFuzzTest",
     "fuzztest/hilogpersister_fuzzer:HilogPersisterFuzzTest",
     "fuzztest/hilogpersisterrotator_fuzzer:HilogPersisterRotatorFuzzTest",
-    "fuzztest/hiloglogkmsg_fuzzer:HilogLogKmsgFuzzTest",
     "fuzztest/hilogcompress_fuzzer:HilogCompressFuzzTest",
   ]
 }

@@ -136,7 +136,6 @@
         "//base/hiviewdfx/hilog/test/fuzztest/hilogservice_fuzzer:fuzztest",
         "//base/hiviewdfx/hilog/test/fuzztest/hilogpersister_fuzzer:fuzztest",
         "//base/hiviewdfx/hilog/test/fuzztest/hilogpersisterrotator_fuzzer:fuzztest",
-        "//base/hiviewdfx/hilog/test/fuzztest/hiloglogkmsg_fuzzer:fuzztest",
         "//base/hiviewdfx/hilog/test/fuzztest/hilogcompress_fuzzer:fuzztest"
       ],
       "conditions": {

@@ -41,7 +41,6 @@ namespace OHOS {
         constexpr size_t persisterTagLen = 10;
         constexpr size_t msgExtraBuffer = 20;
         constexpr int persisterHibernateMs = 10;
-        constexpr char fillChar = 'A';
         constexpr uint16_t defaultMsgLevel = 1;
         constexpr uint16_t defaultMsgType = 1;
 
@@ -75,7 +74,14 @@ namespace OHOS {
             msg->tagLen = persisterTagLen;
             msg->level = defaultMsgLevel;
             msg->type = defaultMsgType;
-            std::fill(buf.begin() + sizeof(HilogMsg), buf.end(), fillChar);
+            std::string payload = fdp.ConsumeRandomLengthString(persisterTagLen + msgExtraBuffer);
+            if (!payload.empty()) {
+                if (memcpy_s(buf.data() + sizeof(HilogMsg), buf.size() - sizeof(HilogMsg),
+                    payload.data(), payload.size()) != EOK) {
+                    return;
+                }
+            }
+            buf[sizeof(HilogMsg) + persisterTagLen - 1] = 0;
             buf[totalLen - 1] = 0;
             bool isFull = false;
             hilogBuffer.Insert(*msg, isFull);
