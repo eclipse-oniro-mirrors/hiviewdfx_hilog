@@ -102,7 +102,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     }
     FuzzUtil::FuzzDataProvider fdp(data, size);
     bool isSupportSkipLog = fdp.ConsumeBool();
-    HiviewDFX::HilogBuffer hilogBuffer(isSupportSkipLog);
+    OHOS::HiviewDFX::HilogBuffer hilogBuffer(isSupportSkipLog);
     hilogBuffer.InitBuffHead();
     hilogBuffer.InitBuffLen();
     OHOS::TestHilogBufferQuery(hilogBuffer, fdp);
