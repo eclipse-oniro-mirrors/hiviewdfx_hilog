@@ -130,7 +130,13 @@
         "//base/hiviewdfx/hilog/test/fuzztest/hilogbase_fuzzer:fuzztest",
         "//base/hiviewdfx/hilog/test/fuzztest/hilogndk_fuzzer:fuzztest",
         "//base/hiviewdfx/hilog/test/fuzztest/hilogprint_fuzzer:fuzztest",
-        "//base/hiviewdfx/hilog/test/fuzztest/hilogsnapshot_fuzzer:fuzztest"
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogsnapshot_fuzzer:fuzztest",
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogbufferquery_fuzzer:fuzztest",
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogcmdexecutor_fuzzer:fuzztest",
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogservice_fuzzer:fuzztest",
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogpersister_fuzzer:fuzztest",
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogpersisterrotator_fuzzer:fuzztest",
+        "//base/hiviewdfx/hilog/test/fuzztest/hilogcompress_fuzzer:fuzztest"
       ],
       "conditions": {
         "//base/hiviewdfx/hilog/services/hilogtool:hilog": {
