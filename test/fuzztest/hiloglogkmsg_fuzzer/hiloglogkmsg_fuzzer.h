@@ -13,9 +13,9 @@
  * limitations under the License.
  */
 
-#ifndef HILOG_COLLECTOR_FUZZER_H
-#define HILOG_COLLECTOR_FUZZER_H
+#ifndef HILOG_LOG_KMSG_FUZZER_H
+#define HILOG_LOG_KMSG_FUZZER_H
 
-#define FUZZ_PROJECT_NAME "hilogcollector_fuzzer"
+#define FUZZ_PROJECT_NAME "hiloglogkmsg_fuzzer"
 
-#endif // HILOG_COLLECTOR_FUZZER_H
+#endif // HILOG_LOG_KMSG_FUZZER_H

@@ -14,9 +14,9 @@
 import("../hilogd_fuzz.gni")
 
 ##############################fuzztest##########################################
-ohos_fuzztest("HilogBufferFuzzTest") {
+ohos_fuzztest("HilogBufferQueryFuzzTest") {
   module_out_path = module_output_path
-  fuzz_config_file = "//base/hiviewdfx/hilog/test/fuzztest/hilogbuffer_fuzzer"
+  fuzz_config_file = "//base/hiviewdfx/hilog/test/fuzztest/hilogbufferquery_fuzzer"
 
   include_dirs = hilogd_fuzz_include_dirs
   cflags = [
@@ -26,7 +26,7 @@ ohos_fuzztest("HilogBufferFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   defines = [ "__RECV_MSG_WITH_UCRED_" ]
-  sources = [ "hilogbuffer_fuzzer.cpp" ]
+  sources = [ "hilogbufferquery_fuzzer.cpp" ]
   sources += hilogd_fuzz_sources
   configs = [ "../../../frameworks/libhilog:libhilog_config" ]
   deps = [ "../../../interfaces/native/innerkits:libhilog" ]
@@ -38,6 +38,6 @@ ohos_fuzztest("HilogBufferFuzzTest") {
 ###############################################################################
 group("fuzztest") {
   testonly = true
-  deps = [ ":HilogBufferFuzzTest" ]
+  deps = [ ":HilogBufferQueryFuzzTest" ]
 }
 ###############################################################################

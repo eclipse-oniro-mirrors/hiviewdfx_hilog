@@ -130,10 +130,12 @@ group("fuzztest") {
     "fuzztest/socketclient_fuzzer:SocketClientFuzzTest",
     "fuzztest/socketreadwrite_fuzzer:SocketReadWriteFuzzTest",
     "fuzztest/socketserver_fuzzer:SocketServerFuzzTest",
-    "fuzztest/hilogbuffer_fuzzer:HilogBufferFuzzTest",
-    "fuzztest/hilogcollector_fuzzer:HilogCollectorFuzzTest",
+    "fuzztest/hilogbufferquery_fuzzer:HilogBufferQueryFuzzTest",
+    "fuzztest/hilogcmdexecutor_fuzzer:HilogCmdExecutorFuzzTest",
     "fuzztest/hilogservice_fuzzer:HilogServiceFuzzTest",
     "fuzztest/hilogpersister_fuzzer:HilogPersisterFuzzTest",
-    "fuzztest/hiloglogfile_fuzzer:HilogLogFileFuzzTest",
+    "fuzztest/hilogpersisterrotator_fuzzer:HilogPersisterRotatorFuzzTest",
+    "fuzztest/hiloglogkmsg_fuzzer:HilogLogKmsgFuzzTest",
+    "fuzztest/hilogcompress_fuzzer:HilogCompressFuzzTest",
   ]
 }

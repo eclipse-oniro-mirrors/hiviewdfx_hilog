@@ -13,9 +13,9 @@
  * limitations under the License.
  */
 
-#ifndef HILOG_BUFFER_FUZZER_H
-#define HILOG_BUFFER_FUZZER_H
+#ifndef HILOG_CMD_EXECUTOR_FUZZER_H
+#define HILOG_CMD_EXECUTOR_FUZZER_H
 
-#define FUZZ_PROJECT_NAME "hilogbuffer_fuzzer"
+#define FUZZ_PROJECT_NAME "hilogcmdexecutor_fuzzer"
 
-#endif // HILOG_BUFFER_FUZZER_H
+#endif // HILOG_CMD_EXECUTOR_FUZZER_H

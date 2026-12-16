@@ -13,9 +13,9 @@
  * limitations under the License.
  */
 
-#ifndef HILOG_LOGFILE_FUZZER_H
-#define HILOG_LOGFILE_FUZZER_H
+#ifndef HILOG_PERSISTER_ROTATOR_FUZZER_H
+#define HILOG_PERSISTER_ROTATOR_FUZZER_H
 
-#define FUZZ_PROJECT_NAME "hiloglogfile_fuzzer"
+#define FUZZ_PROJECT_NAME "hilogpersisterrotator_fuzzer"
 
-#endif // HILOG_LOGFILE_FUZZER_H
+#endif // HILOG_PERSISTER_ROTATOR_FUZZER_H
