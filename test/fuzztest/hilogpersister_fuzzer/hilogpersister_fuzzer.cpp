@@ -32,17 +32,40 @@
 
 namespace OHOS {
 
+    void InsertPersisterLog(FuzzedDataProvider& fdp, HiviewDFX::HilogBuffer& hilogBuffer)
+    {
+        constexpr size_t persisterTagLen = 10;
+        constexpr size_t msgExtraBuffer = 20;
+        constexpr uint16_t defaultMsgLevel = 1;
+        constexpr uint16_t defaultMsgType = 1;
+
+        size_t totalLen = sizeof(HilogMsg) + persisterTagLen + msgExtraBuffer;
+        std::vector<uint8_t> buf(totalLen);
+        HilogMsg* msg = reinterpret_cast<HilogMsg*>(buf.data());
+        msg->len = totalLen;
+        msg->tagLen = persisterTagLen;
+        msg->level = defaultMsgLevel;
+        msg->type = defaultMsgType;
+        std::string payload = fdp.ConsumeRandomLengthString(persisterTagLen + msgExtraBuffer);
+        if (!payload.empty()) {
+            if (memcpy_s(buf.data() + sizeof(HilogMsg), buf.size() - sizeof(HilogMsg),
+                payload.data(), payload.size()) != EOK) {
+                return;
+            }
+        }
+        buf[sizeof(HilogMsg) + persisterTagLen - 1] = 0;
+        buf[totalLen - 1] = 0;
+        bool isFull = false;
+        hilogBuffer.Insert(*msg, isFull);
+    }
+
     void TestLogPersister(FuzzedDataProvider& fdp)
     {
         constexpr uint32_t minFileSize = 1024;
         constexpr uint32_t maxFileSize = 1024 * 1024;
         constexpr uint32_t minFileNum = 1;
         constexpr uint32_t maxFileNum = 10;
-        constexpr size_t persisterTagLen = 10;
-        constexpr size_t msgExtraBuffer = 20;
         constexpr int persisterHibernateMs = 10;
-        constexpr uint16_t defaultMsgLevel = 1;
-        constexpr uint16_t defaultMsgType = 1;
 
         HiviewDFX::LogPersister::Clear();
         bool isSupportSkipLog = fdp.ConsumeBool();
@@ -67,24 +90,7 @@ namespace OHOS {
             persister->Init(info, false);
             persister->Start();
 
-            size_t totalLen = sizeof(HilogMsg) + persisterTagLen + msgExtraBuffer;
-            std::vector<uint8_t> buf(totalLen);
-            HilogMsg* msg = reinterpret_cast<HilogMsg*>(buf.data());
-            msg->len = totalLen;
-            msg->tagLen = persisterTagLen;
-            msg->level = defaultMsgLevel;
-            msg->type = defaultMsgType;
-            std::string payload = fdp.ConsumeRandomLengthString(persisterTagLen + msgExtraBuffer);
-            if (!payload.empty()) {
-                if (memcpy_s(buf.data() + sizeof(HilogMsg), buf.size() - sizeof(HilogMsg),
-                    payload.data(), payload.size()) != EOK) {
-                    return;
-                }
-            }
-            buf[sizeof(HilogMsg) + persisterTagLen - 1] = 0;
-            buf[totalLen - 1] = 0;
-            bool isFull = false;
-            hilogBuffer.Insert(*msg, isFull);
+            InsertPersisterLog(fdp, hilogBuffer);
 
             std::this_thread::sleep_for(std::chrono::milliseconds(persisterHibernateMs));
             HiviewDFX::LogPersistQueryResult result;
