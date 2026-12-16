@@ -28,7 +28,7 @@
 
 namespace OHOS {
 
-    void TestLogCompress(FuzzDataProvider& fdp)
+    void TestLogCompress(FuzzedDataProvider& fdp)
     {
         constexpr size_t maxCompressTypeLen = 20;
 

@@ -53,7 +53,7 @@ namespace OHOS {
         hilogBuffer.Insert(*msg, isFull);
     }
 
-    void TestHilogBufferQuery(HiviewDFX::HilogBuffer& hilogBuffer, FuzzDataProvider& fdp)
+    void TestHilogBufferQuery(HiviewDFX::HilogBuffer& hilogBuffer, FuzzedDataProvider& fdp)
     {
         constexpr int maxQueryTail = 100;
         HiviewDFX::LogFilter filter;

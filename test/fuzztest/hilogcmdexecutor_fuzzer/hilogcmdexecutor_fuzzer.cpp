@@ -28,7 +28,7 @@
 
 namespace OHOS {
 
-    void TestCmdExecutor(FuzzDataProvider& fdp)
+    void TestCmdExecutor(FuzzedDataProvider& fdp)
     {
         constexpr int maxCmdCount = 10;
         constexpr size_t maxSockNameLen = 20;

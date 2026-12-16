@@ -35,7 +35,7 @@
 
 namespace OHOS {
 
-    void TestServiceController(FuzzDataProvider& fdp)
+    void TestServiceController(FuzzedDataProvider& fdp)
     {
         constexpr int serviceCtrlHibernateMs = 10;
         bool isSupportSkipLog = fdp.ConsumeBool();

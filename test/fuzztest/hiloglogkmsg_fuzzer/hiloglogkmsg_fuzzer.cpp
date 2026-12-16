@@ -27,7 +27,7 @@
 
 namespace OHOS {
 
-    void TestLogKmsg(FuzzDataProvider& fdp)
+    void TestLogKmsg(FuzzedDataProvider& fdp)
     {
         constexpr int maxKmsgOpCount = 10;
         constexpr uint8_t maxKmsgOpType = 2;

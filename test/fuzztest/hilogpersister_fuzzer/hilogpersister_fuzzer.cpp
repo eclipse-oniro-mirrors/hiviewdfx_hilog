@@ -32,7 +32,7 @@
 
 namespace OHOS {
 
-    void TestLogPersister(FuzzDataProvider& fdp)
+    void TestLogPersister(FuzzedDataProvider& fdp)
     {
         constexpr uint32_t minFileSize = 1024;
         constexpr uint32_t maxFileSize = 1024 * 1024;

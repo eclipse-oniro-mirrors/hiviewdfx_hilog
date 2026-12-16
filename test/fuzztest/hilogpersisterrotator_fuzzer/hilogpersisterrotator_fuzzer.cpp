@@ -29,7 +29,7 @@
 
 namespace OHOS {
 
-    void TestRotatorInit(HiviewDFX::LogPersisterRotator& rotator, FuzzDataProvider& fdp)
+    void TestRotatorInit(HiviewDFX::LogPersisterRotator& rotator, FuzzedDataProvider& fdp)
     {
         HiviewDFX::PersistRecoveryInfo info;
         if (memset_s(&info, sizeof(info), 0, sizeof(info)) != EOK) {
@@ -73,7 +73,7 @@ namespace OHOS {
         rotator.Init(info, fdp.ConsumeBool());
     }
 
-    void TestLogPersisterRotatorOneOp(HiviewDFX::LogPersisterRotator& rotator, FuzzDataProvider& fdp)
+    void TestLogPersisterRotatorOneOp(HiviewDFX::LogPersisterRotator& rotator, FuzzedDataProvider& fdp)
     {
         constexpr uint8_t maxRotatorOpType = 3;
         constexpr size_t maxRotatorDataLen = 1024;
@@ -106,7 +106,7 @@ namespace OHOS {
         }
     }
 
-    void TestLogPersisterRotator(FuzzDataProvider& fdp)
+    void TestLogPersisterRotator(FuzzedDataProvider& fdp)
     {
         constexpr uint8_t maxPathLen = 100;
         constexpr uint32_t maxRotatorFiles = 100;
