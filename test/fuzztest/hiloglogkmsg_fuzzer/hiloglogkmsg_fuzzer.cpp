@@ -19,14 +19,13 @@
 #include <cstdint>
 #include <vector>
 
+#include <fuzzer/FuzzedDataProvider.h>
+
 #include "kmsg_parser.h"
 #include "log_buffer.h"
 #include "log_kmsg.h"
 
-#include "../common/hilogd_fuzz_util.h"
-
 namespace OHOS {
-using namespace FuzzUtil;
 
     void TestLogKmsg(FuzzDataProvider& fdp)
     {
@@ -71,7 +70,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     if (data == nullptr || size == 0) {
         return 0;
     }
-    FuzzUtil::FuzzDataProvider fdp(data, size);
+    FuzzedDataProvider fdp(data, size);
     OHOS::TestLogKmsg(fdp);
     return 0;
 }

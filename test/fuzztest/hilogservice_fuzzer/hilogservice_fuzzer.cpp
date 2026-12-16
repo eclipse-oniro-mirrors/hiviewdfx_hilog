@@ -25,15 +25,15 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <fuzzer/FuzzedDataProvider.h>
+
 #include "cmd_executor.h"
-#include "../common/hilogd_fuzz_util.h"
 #include "log_buffer.h"
 #include "log_collector.h"
 #include "service_controller.h"
 #include "socket.h"
 
 namespace OHOS {
-using namespace FuzzUtil;
 
     void TestServiceController(FuzzDataProvider& fdp)
     {
@@ -75,7 +75,7 @@ using namespace FuzzUtil;
             }
         );
 
-        std::vector<uint8_t> data = fdp.ConsumeRemainingBytesAsVector<uint8_t>();
+        std::vector<uint8_t> data = fdp.ConsumeRemainingBytes<uint8_t>();
         if (!data.empty()) {
             write(fds[1], data.data(), data.size());
         }
@@ -95,7 +95,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     if (data == nullptr || size == 0) {
         return 0;
     }
-    FuzzUtil::FuzzDataProvider fdp(data, size);
+    FuzzedDataProvider fdp(data, size);
     OHOS::TestServiceController(fdp);
     return 0;
 }

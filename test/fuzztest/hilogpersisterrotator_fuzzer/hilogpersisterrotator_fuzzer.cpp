@@ -21,14 +21,13 @@
 #include <string>
 #include <vector>
 
+#include <fuzzer/FuzzedDataProvider.h>
+
 #include "log_filter.h"
 #include "log_persister_rotator.h"
 #include "securec.h"
 
-#include "../common/hilogd_fuzz_util.h"
-
 namespace OHOS {
-using namespace FuzzUtil;
 
     void TestRotatorInit(HiviewDFX::LogPersisterRotator& rotator, FuzzDataProvider& fdp)
     {
@@ -135,7 +134,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     if (data == nullptr || size == 0) {
         return 0;
     }
-    FuzzUtil::FuzzDataProvider fdp(data, size);
+    FuzzedDataProvider fdp(data, size);
     OHOS::TestLogPersisterRotator(fdp);
     return 0;
 }

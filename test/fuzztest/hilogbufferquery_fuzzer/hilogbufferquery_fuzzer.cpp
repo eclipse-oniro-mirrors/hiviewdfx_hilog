@@ -22,14 +22,13 @@
 #include <string>
 #include <vector>
 
+#include <fuzzer/FuzzedDataProvider.h>
+
 #include "log_buffer.h"
 #include "log_filter.h"
 #include "securec.h"
 
-#include "../common/hilogd_fuzz_util.h"
-
 namespace OHOS {
-using namespace FuzzUtil;
 
     // Seed one valid log so Query always has data and a live reader.
     void SeedQueryLog(HiviewDFX::HilogBuffer& hilogBuffer)
@@ -100,7 +99,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     if (data == nullptr || size == 0) {
         return 0;
     }
-    FuzzUtil::FuzzDataProvider fdp(data, size);
+    FuzzedDataProvider fdp(data, size);
     bool isSupportSkipLog = fdp.ConsumeBool();
     OHOS::HiviewDFX::HilogBuffer hilogBuffer(isSupportSkipLog);
     hilogBuffer.InitBuffHead();
