@@ -19,11 +19,9 @@
 #include <cstring>
 
 #include "page_switch_logger.h"
-#include "app_logger.h"
 
 namespace {
 using OHOS::HiviewDFX::PageSwitchLogger;
-using OHOS::HiviewDFX::AppLogger;
 } // anonymous namespace
 
 int WritePageSwitch(const char* fmt, ...)
@@ -73,56 +71,6 @@ int CreatePageSwitchSnapshot(uint64_t eventTime, bool enablePackAll, std::string
 bool FlushPageSwitchLog()
 {
     return PageSwitchLogger::GetInstance().FlushLog();
-}
-
-int WritePrivateSandboxStr(const std::string& str)
-{
-    return AppLogger::GetInstancePrivateSandbox().WriteLog(str);
-}
-
-int WriteShareSandboxStr(const std::string& str)
-{
-    return AppLogger::GetInstancePublicSandbox().WriteLog(str);
-}
-
-bool FlushPrivateSandboxLog()
-{
-    return AppLogger::GetInstancePrivateSandbox().FlushLog();
-}
-
-bool FlushShareSandboxLog()
-{
-    return AppLogger::GetInstancePublicSandbox().FlushLog();
-}
-
-bool CleanPrivateSandboxLog()
-{
-    return AppLogger::GetInstancePrivateSandbox().CleanLog();
-}
-
-bool CleanShareSandboxLog()
-{
-    return AppLogger::GetInstancePublicSandbox().CleanLog();
-}
-
-std::vector<std::string> GetPrivateSandboxLogFile(int seconds)
-{
-    return AppLogger::GetInstancePrivateSandbox().GetLogFile(seconds);
-}
-
-std::vector<std::string> GetShareSandboxLogFile(int seconds)
-{
-    return AppLogger::GetInstancePublicSandbox().GetLogFile(seconds);
-}
-
-void SetPrivateSandboxStatus(bool status)
-{
-    AppLogger::GetInstancePrivateSandbox().SetStatus(status);
-}
-
-void SetPublicSandboxStatus(bool status)
-{
-    AppLogger::GetInstancePublicSandbox().SetStatus(status);
 }
 } // namespace HiviewDFX
 } // namespace OHOS

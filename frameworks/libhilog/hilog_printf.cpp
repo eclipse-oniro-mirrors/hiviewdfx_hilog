@@ -49,6 +49,7 @@
 #include "log_print.h"
 #ifdef __OHOS__
 #include "page_switch_log.h"
+#include "app_sandbox_log_wrapper.h"
 #endif
 
 #if not (defined( __WINDOWS__ ) || defined( __MAC__ ) || defined( __LINUX__ ))

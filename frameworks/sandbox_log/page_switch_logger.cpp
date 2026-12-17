@@ -136,7 +136,7 @@ int PageSwitchLogger::DoWriteLog(const char* msg, size_t msgLen)
     fullMsg.append(msg, msgLen);
 
     // Ensure log ends with newline for proper line separation
-    if (fullMsg.back() != '\n') {
+    if (fullMsg.empty() || fullMsg.back() != '\n') {
         fullMsg += '\n';
     }
     AsyncWriteLog(fullMsg);
