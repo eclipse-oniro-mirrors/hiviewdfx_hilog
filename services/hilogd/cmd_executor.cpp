@@ -108,6 +108,7 @@ void CmdExecutor::ReleaseClient(uid_t uid)
         m_uidClientsCount.erase(uidInfoIt);
     }
 }
+
 void CmdExecutor::ClientEventLoop(std::unique_ptr<Socket> handler, uid_t uid)
 {
     decltype(m_clients)::iterator clientInfoIt;
