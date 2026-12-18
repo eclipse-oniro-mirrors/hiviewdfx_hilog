@@ -498,6 +498,20 @@ void ServiceController::LogFilterFromOutputRqst(const OutputRqst& rqst, LogFilte
     }
 }
 
+bool ServiceController::WaitForNewData()
+{
+    std::unique_lock<decltype(m_notifyNewDataMtx)> ul(m_notifyNewDataMtx);
+    m_notifyNewDataCv.wait_for(ul, std::chrono::seconds(1));
+    // The client may have gone away while we were waiting for new logs.
+    // MSG_PEEK does not consume data; only a zero return means EOF.
+    char probe = 0;
+    if (m_communicationSocket->Recv(&probe, 1, MSG_PEEK | MSG_DONTWAIT) == 0) {
+        std::cerr << "Client disconnect" << std::endl;
+        return false;
+    }
+    return true;
+}
+
 void ServiceController::HandleOutputRqst(const OutputRqst &rqst)
 {
     // check OutputRqst
@@ -508,9 +522,8 @@ void ServiceController::HandleOutputRqst(const OutputRqst &rqst)
     }
     LogFilter filter = {0};
     LogFilterFromOutputRqst(rqst, filter);
-    int lines = rqst.headLines ? rqst.headLines : rqst.tailLines;
+    int linesCountDown = rqst.headLines ? rqst.headLines : rqst.tailLines;
     int tailCount = rqst.tailLines;
-    int linesCountDown = lines;
 
     bool isKmsg = IsKmsg(filter.types);
     HilogBuffer& logBuffer = isKmsg ? m_kmsgBuffer : m_hilogBuffer;
@@ -525,16 +538,16 @@ void ServiceController::HandleOutputRqst(const OutputRqst &rqst)
                 (void)WriteQueryResponse(std::nullopt);
                 break;
             }
-            std::unique_lock<decltype(m_notifyNewDataMtx)> ul(m_notifyNewDataMtx);
-            m_notifyNewDataCv.wait(ul);
+            if (!WaitForNewData()) {
+                break;
+            }
             continue;
         }
-        int ret = WriteQueryResponse(data.value());
-        if (ret < 0) { // write socket failed, it means that client has disconnected
+        if (WriteQueryResponse(data.value()) < 0) { // write socket failed, it means that client has disconnected
             std::cerr << "Client disconnect" << std::endl;
             break;
         }
-        if (lines && (--linesCountDown) <= 0) {
+        if (linesCountDown && (--linesCountDown) <= 0) {
             (void)WriteQueryResponse(std::nullopt);
             sleep(1); // let client receive all messages and exit gracefully
             break;

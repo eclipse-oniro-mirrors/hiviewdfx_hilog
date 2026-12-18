@@ -69,6 +69,7 @@
         "OHOS::HiviewDFX::ErrorCode2Str(short)";
         "OHOS::HiviewDFX::WaitingToDo(int, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, std::__h::function<int (std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)>)";
         "OHOS::HiviewDFX::Socket::Read(char*, unsigned int)";
+        "OHOS::HiviewDFX::Socket::Recv(void*, unsigned int, int)";
         "OHOS::HiviewDFX::Socket::WriteV(iovec const*, unsigned int)";
         "OHOS::HiviewDFX::Socket::Write(char const*, unsigned int)";
         "OHOS::HiviewDFX::Socket::GetUid()";
