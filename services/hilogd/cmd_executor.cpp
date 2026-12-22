@@ -31,12 +31,15 @@
 namespace OHOS {
 namespace HiviewDFX {
 static const int MAX_CLIENT_CONNECTIONS = 100;
+static const int MAX_CLIENT_PER_UID = 20;
 
 CmdExecutor::~CmdExecutor()
 {
-    std::lock_guard<std::mutex> lg(m_clientAccess);
-    for (auto& client : m_clients) {
-        client->m_stopThread.store(true);
+    {
+        std::lock_guard<std::mutex> lg(m_clientAccess);
+        for (auto& client : m_clients) {
+            client->m_stopThread.store(true);
+        }
     }
     for (auto& client : m_clients) {
         if (client->m_clientThread.joinable()) {
@@ -67,17 +70,46 @@ void CmdExecutor::MainLoop(const std::string& socketName)
 void CmdExecutor::OnAcceptedConnection(std::unique_ptr<Socket> handler)
 {
     std::lock_guard<std::mutex> lg(m_clientAccess);
+    if (m_activeClientsCount.load() >= MAX_CLIENT_CONNECTIONS) {
+        // Reject before creating a thread. handler goes out of scope here, so the
+        // socket is closed and the thread count stays bounded.
+        std::cerr << "Reject client connection: too many active clients, count="
+            << m_activeClientsCount.load() << "\n";
+        return;
+    }
+    uid_t uid = handler->GetUid();
+    auto uidInfoIt = m_uidClientsCount.find(uid);
+    int uidCount = (uidInfoIt == m_uidClientsCount.end()) ? 0 : uidInfoIt->second;
+    if (uidCount >= MAX_CLIENT_PER_UID) {
+        // One uid can not occupy all slots and starve other clients.
+        std::cerr << "Reject client connection: too many clients for uid=" << uid
+            << ", count=" << uidCount << "\n";
+        return;
+    }
     auto newVal = std::make_unique<ClientThread>();
     if (newVal != nullptr) {
         newVal->m_stopThread.store(false);
-        newVal->m_clientThread = std::thread([this](std::unique_ptr<Socket> handler) {
-            ClientEventLoop(std::move(handler));
+        newVal->m_clientThread = std::thread([this, uid](std::unique_ptr<Socket> handler) {
+            ClientEventLoop(std::move(handler), uid);
         }, std::move(handler));
+
+        m_activeClientsCount.fetch_add(1);
+        ++m_uidClientsCount[uid];
         m_clients.push_back(std::move(newVal));
     }
 }
 
-void CmdExecutor::ClientEventLoop(std::unique_ptr<Socket> handler)
+void CmdExecutor::ReleaseClient(uid_t uid)
+{
+    std::lock_guard<std::mutex> lg(m_clientAccess);
+    m_activeClientsCount.fetch_sub(1);
+    auto uidInfoIt = m_uidClientsCount.find(uid);
+    if (uidInfoIt != m_uidClientsCount.end() && --uidInfoIt->second <= 0) {
+        m_uidClientsCount.erase(uidInfoIt);
+    }
+}
+
+void CmdExecutor::ClientEventLoop(std::unique_ptr<Socket> handler, uid_t uid)
 {
     decltype(m_clients)::iterator clientInfoIt;
     {
@@ -89,6 +121,7 @@ void CmdExecutor::ClientEventLoop(std::unique_ptr<Socket> handler)
     }
     if (clientInfoIt == m_clients.end()) {
         std::cerr << "Failed to find client\n";
+        ReleaseClient(uid);
         return;
     }
 
@@ -96,6 +129,7 @@ void CmdExecutor::ClientEventLoop(std::unique_ptr<Socket> handler)
     ServiceController serviceCtrl(std::move(handler), m_logCollector, m_hilogBuffer, m_kmsgBuffer);
     serviceCtrl.CommunicationLoop((*clientInfoIt)->m_stopThread, m_cmdList);
 
+    ReleaseClient(uid);
     std::lock_guard<std::mutex> ul(m_finishedClientAccess);
     m_finishedClients.push_back(std::this_thread::get_id());
 }
