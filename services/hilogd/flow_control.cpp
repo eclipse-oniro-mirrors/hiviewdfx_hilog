@@ -31,6 +31,8 @@ namespace OHOS {
 namespace HiviewDFX {
 constexpr int FLOW_CTL_NORAML = 0;
 constexpr int FLOW_CTL_DROPPED = -1;
+/* quota length exclude '\0' of tag and log content */
+constexpr int TAG_TERMINATOR_LEN = 2;
 
 using DomainInfo = struct {
     uint32_t quota;
@@ -46,9 +48,12 @@ int FlowCtrlDomain(const HilogMsg& hilogMsg)
     if (hilogMsg.type == LOG_APP) {
         return FLOW_CTL_NORAML;
     }
+    if (hilogMsg.len < sizeof(HilogMsg) + TAG_TERMINATOR_LEN) {
+        return FLOW_CTL_DROPPED;
+    }
+    uint16_t logLen = hilogMsg.len - sizeof(HilogMsg) - TAG_TERMINATOR_LEN;
     int ret = FLOW_CTL_NORAML;
     uint32_t domainId = hilogMsg.domain;
-    auto logLen = hilogMsg.len - sizeof(HilogMsg) - 1 - 1; /* quota length exclude '\0' of tag and log content */
     LogTimeStamp tsNow(hilogMsg.mono_sec, hilogMsg.tv_nsec);
     auto it = g_domainMap.find(domainId);
     if (it != g_domainMap.end()) {
