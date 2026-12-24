@@ -64,7 +64,7 @@ ohos_shared_library("hilog_ani") {
 
 generate_static_abc("hilog") {
   base_url = "./ets"
-  files = [ "./ets/@ohos.hilog.ets" ]
+  files = [ "./ets/@ohos.hilog.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/hilog.abc"
 }
