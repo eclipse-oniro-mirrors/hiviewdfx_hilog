@@ -17,7 +17,7 @@
 #include <thread>
 #include <vector>
 #include <sys/time.h>
-#include <regex>
+#include <regex.h>
 #include <string>
 
 #include <hilog_common.h>
@@ -34,6 +34,8 @@ using namespace std;
 
 static size_t g_maxBufferSizeByType[LOG_TYPE_MAX] = {262144, 262144, 262144, 262144, 262144, 0};
 static int GenerateHilogMsgInside(HilogMsg& hilogMsg, const string& msg, uint16_t logType);
+static constexpr uint32_t LOW_BYTE = 0xFF;
+static constexpr uint32_t LOW_BYTE_REVERSE = ~LOW_BYTE;
 
 // LOG_ONLY_PRERELEASE and LOG_CORE use the same buffer.
 static inline int ConvertBufType(int type)
@@ -138,44 +140,25 @@ size_t HilogBuffer::Insert(const HilogMsg& msg, bool& isFull)
     return elemSize;
 }
 
-// Replace wildcard with regex
-static std::string WildcardToRegex(const std::string& wildcard)
+static bool IsTypeLevelMatch(const LogFilter& filter, const HilogData& logData)
 {
-    // Original and Replacement char array
-    const static char* WILDCARDS = "*?[]+.^&";
-    const static std::string REPLACEMENT_S[] = {".*", ".", "\\[", "\\]", "\\+", "\\.", "\\^", "\\&"};
-    // Modify every wildcard to regex
-    std::string result = "";
-    for (char c : wildcard) {
-        // strchr matches wildcard and char
-        if (std::strchr(WILDCARDS, c) != nullptr) {
-            size_t index = std::strchr(WILDCARDS, c) - WILDCARDS;
-            result += REPLACEMENT_S[index];
-        } else {
-            result += c;
-        }
-    }
-    return result;
-}
-
-static bool LogMatchFilter(const LogFilter& filter, const HilogData& logData)
-{
-    // types & levels match
     if (((static_cast<uint16_t>(0b01 << logData.type)) & filter.types) == 0) {
         return false;
     }
     if (((static_cast<uint16_t>(0b01 << logData.level)) & filter.levels) == 0) {
         return false;
     }
+    return true;
+}
 
+static bool IsDomainTagPidMatch(const LogFilter& filter, const HilogData& logData)
+{
     int i = 0;
+    bool match = false;
     // domain match
-    static constexpr uint32_t LOW_BYTE = 0xFF;
-    static constexpr uint32_t LOW_BYTE_REVERSE = ~LOW_BYTE;
     /* 1) domain id equals exactly: (0xd012345 == 0xd012345)
        2) last 8 bits is sub domain id, if it's 0xFF, compare high 24 bits:
        (0xd0123ff & 0xffffff00 == 0xd012345 & 0xffffff00) */
-    bool match = false;
     for (i = 0; i < filter.domainCount; i++) {
         if ((logData.domain == filter.domains[i]) || ((static_cast<uint8_t>(filter.domains[i]) == LOW_BYTE)
              && ((logData.domain & LOW_BYTE_REVERSE) == (filter.domains[i] & LOW_BYTE_REVERSE)))) {
@@ -183,41 +166,54 @@ static bool LogMatchFilter(const LogFilter& filter, const HilogData& logData)
             break;
         }
     }
-    if (filter.domainCount && match == filter.blackDomain) {
+    if (filter.domainCount != 0 && match == filter.blackDomain) {
         return false;
     }
-    match = false;
     // tag match
+    match = false;
     for (i = 0; i < filter.tagCount; i++) {
         if (strcmp(logData.tag, filter.tags[i]) == 0) {
             match = true;
             break;
         }
     }
-    if (filter.tagCount && match == filter.blackTag) {
+    if (filter.tagCount != 0 && match == filter.blackTag) {
         return false;
     }
-    match = false;
     // pid match
+    match = false;
     for (i = 0; i < filter.pidCount; i++) {
         if (logData.pid == filter.pids[i]) {
             match = true;
             break;
         }
     }
-    if (filter.pidCount && match == filter.blackPid) {
+    if (filter.pidCount != 0 && match == filter.blackPid) {
         return false;
     }
-    // regular expression match
-    if (filter.regex[0] != 0) {
-        // Added a WildcardToRegex function for invalid regex.
-        std::string wildcardRegex = WildcardToRegex(filter.regex);
-        std::regex regExpress(wildcardRegex);
-        if (std::regex_search(logData.content, regExpress) == false) {
-            return false;
-        }
-    }
     return true;
+}
+
+static bool IsRegexMatch(const LogFilter& filter, const HilogData& logData)
+{
+    if (filter.regex[0] == 0) {
+        return true;
+    }
+    regex_t regex;
+    int ret = regcomp(&regex, filter.regex, REG_EXTENDED);
+    if (ret != REG_OK) {
+        return false;
+    }
+    ret = regexec(&regex, logData.content, 0, nullptr, 0);
+    regfree(&regex);
+    return (ret == REG_OK);
+}
+
+static bool LogMatchFilter(const LogFilter& filter, const HilogData& logData)
+{
+    return IsTypeLevelMatch(filter, logData) &&
+        IsDomainTagPidMatch(filter, logData) &&
+        IsRegexMatch(filter, logData);
 }
 
 std::optional<HilogData> HilogBuffer::Query(const LogFilter& filter, const ReaderId& id, int tailCount)

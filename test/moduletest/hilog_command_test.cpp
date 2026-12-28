@@ -349,5 +349,27 @@ HWTEST_F(HilogCommandTest, ReadFatalLogTest_014, TestSize.Level1)
     EXPECT_TRUE(res);
 }
 
+/**
+ * @tc.name: ReadRegexFilterTest_015
+ * @tc.desc: Execute the hilog -e ")" command to verify regex filter with special character ")"
+ * @tc.type: FUNC
+ */
+HWTEST_F(HilogCommandTest, ReadRegexFilterTest_015, TestSize.Level1)
+{
+    ExecuteCmd("hilog -r");
+    HILOG_INFO(LOG_CORE, "Log message with ) special char for command test");
+    HILOG_INFO(LOG_CORE, "Log message without special char for command test");
+    std::string cmd = "hilog -e \")\" -x";
+    std::vector<std::string> outputLines = GetCmdResFromPopen(cmd);
+    bool res = true;
+    for (const auto& line : outputLines) {
+        if (line.find(")") == std::string::npos) {
+            res = false;
+            break;
+        }
+    }
+    EXPECT_TRUE(res);
+}
+
 } // namespace HiviewDFX
 } // namespace OHOS
