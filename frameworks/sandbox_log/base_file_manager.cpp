@@ -49,20 +49,16 @@ void BaseFileManager::CloseCurrentFile()
 
 bool BaseFileManager::WriteMmapToFd(int fd, LogMmapManager& mmapManager)
 {
-    bool result = false;
-    do {
-        ssize_t written = write(fd, mmapManager.GetPtr(), mmapManager.GetOffset());
-        if (written == -1) {
-            HILOG_BASE_ERROR(LOG_CORE, "Failed to write log to file: errno=%{public}d", errno);
-            break;
-        }
-        if (fsync(fd) == -1) {
-            HILOG_BASE_ERROR(LOG_CORE, "Failed to fsync log file: errno=%{public}d", errno);
-            break;
-        }
-        result = true;
-    } while (false);
-    return result;
+    ssize_t written = write(fd, mmapManager.GetPtr(), mmapManager.GetOffset());
+    if (written == -1) {
+        HILOG_BASE_ERROR(LOG_CORE, "Failed to write log to file: errno=%{public}d", errno);
+        return false;
+    }
+    if (fsync(fd) == -1) {
+        HILOG_BASE_ERROR(LOG_CORE, "Failed to fsync log file: errno=%{public}d", errno);
+        return false;
+    }
+    return true;
 }
 
 void BaseFileManager::WriteLog(const std::string& log)
