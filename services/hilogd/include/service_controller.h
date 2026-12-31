@@ -63,6 +63,7 @@ private:
     void PersistStartRqst2Msg(const PersistStartRqst &rqst, LogPersistStartMsg &msg);
     // log query
     int WriteQueryResponse(OptCRef<HilogData> pData);
+    bool WaitForNewData();
     // statistics
     void SendOverallStats(const LogStats& stats);
     void SendLogTypeDomainStats(const LogStats& stats);
