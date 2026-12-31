@@ -17,6 +17,7 @@
 #define CMD_EXECUTOR_H
 
 #include <list>
+#include <map>
 #include <memory>
 #include <atomic>
 #include <thread>
@@ -42,7 +43,8 @@ public:
     void MainLoop(const std::string& sockName);
 private:
     void OnAcceptedConnection(std::unique_ptr<Socket> handler);
-    void ClientEventLoop(std::unique_ptr<Socket> handler);
+    void ClientEventLoop(std::unique_ptr<Socket> handler, uid_t uid);
+    void ReleaseClient(uid_t uid);
     void CleanFinishedClients();
 
     LogCollector& m_logCollector;
@@ -51,6 +53,8 @@ private:
     CmdList m_cmdList;
     std::string m_name;
     std::list<std::unique_ptr<ClientThread>> m_clients;
+    std::atomic<int> m_activeClientsCount{0};
+    std::map<uid_t, int> m_uidClientsCount;
     std::mutex m_clientAccess;
     std::vector<std::thread::id> m_finishedClients;
     std::mutex m_finishedClientAccess;
